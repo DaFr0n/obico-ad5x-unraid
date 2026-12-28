@@ -16,7 +16,7 @@
   <Category>Cloud: Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:3334]</WebUI>
   <TemplateURL/>
-  <Icon>https://raw.githubusercontent.com/DaFr0n/obico-ad5x-unraid/main/assets/icon.png</Icon>
+  <Icon>https://raw.githubusercontent.com/DaFr0n/obico-ad5x-unraid/main/assets/obico-icon.png</Icon>
   <ExtraParams>--cpus=4</ExtraParams>
   <PostArgs/>
   <CPUset/>

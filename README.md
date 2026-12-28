@@ -1,7 +1,7 @@
 # Obico Self-Hosted for FlashForge AD5X + ZMOD on Unraid
 
 <p align="center">
-  <img src="assets/icon.svg" alt="Obico AD5X icon: a 3D printer" width="140">
+  <img src="assets/obico-icon.png" alt="Obico owl icon" width="160">
 </p>
 
 Community compatibility package for running a self-hosted Obico installation
@@ -262,6 +262,9 @@ support.
 See [UPSTREAM.md](UPSTREAM.md) for the upstream code that each change depends on, and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
 [LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt) for licensing.
+
+**Icon:** the owl logo belongs to Obico (TheSpaghettiDetective). It is used here only to show what
+this image is for, and does not mean that the project is official or endorsed.
 
 ## Status
 
