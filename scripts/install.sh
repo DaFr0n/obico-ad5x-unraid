@@ -202,7 +202,7 @@ echo "3. Copy the TURN secret from:"
 echo "     $SECRET_FILE"
 echo "   into the Obico RELAY_SECRETS field."
 echo
-echo "4. Install Obico-TURN."
+echo "4. Install the template from https://github.com/DaFr0n/obico-turn"
 echo
 echo "5. Forward on your router:"
 echo "     UDP 3478 -> $UNRAID_IP:3478"
@@ -214,7 +214,7 @@ echo "     PASTE_LINKED_PRINTER_AUTH_TOKEN_HERE"
 echo "   in:"
 echo "     $MOON_DIR/config/moonraker-obico.cfg"
 echo
-echo "7. Install/start Moonraker-Obico-AD5X."
+echo "7. Install/start the template from https://github.com/DaFr0n/moonraker-obico-ad5x"
 echo
 echo "8. Run scripts/verify.sh."
 echo

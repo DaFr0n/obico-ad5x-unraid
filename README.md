@@ -8,10 +8,8 @@ This project provides:
 
 - AD5X/ZMOD compatibility for [Moonraker-Obico](https://github.com/TheSpaghettiDetective/moonraker-obico)
 - Setup of [Obico Server](https://github.com/TheSpaghettiDetective/obico-server)'s built-in video relay with a local TURN server
-- [Coturn](https://github.com/coturn/coturn) configuration examples
 - Ready-made container images, rebuilt and tested weekly against upstream
-- Improved MJPEG WebRTC performance for the AD5X camera
-- Configuration examples and verification tools
+- Installation and verification scripts for the whole setup
 
 This is an unofficial community project and is not affiliated with Obico,
 FlashForge, ZMOD, Coturn or Unraid.
@@ -31,8 +29,8 @@ connections but has API-key authentication disabled.
 Moonraker-Obico normally obtains a Moonraker API key and subsequently sends it
 with its requests. On this configuration Moonraker rejects the supplied key.
 
-The included image disables API-key acquisition and the X-Api-Key
-WebSocket header without modifying the printer.
+The [moonraker-obico-ad5x](https://github.com/DaFr0n/moonraker-obico-ad5x) image turns this off, without modifying
+the printer. It also raises the webcam frame rate.
 
 ### 2. Video relay port
 
@@ -71,32 +69,21 @@ No modifications to Klipper, Moonraker or ZMOD on the printer are required.
 
 ## Images
 
-| Image | Built from |
-|---|---|
-| `ghcr.io/dafr0n/obico-ad5x` | `ghcr.io/imagegenius/obico:latest` |
-| `ghcr.io/dafr0n/moonraker-obico-ad5x` | `ghcr.io/thespaghettidetective/moonraker-obico:latest` |
-| `coturn/coturn` | Used unmodified |
+| Container | Image | Repository |
+|---|---|---|
+| `obico` | `ghcr.io/dafr0n/obico-ad5x` | This one |
+| `moonraker-obico` | `ghcr.io/dafr0n/moonraker-obico-ad5x` | [moonraker-obico-ad5x](https://github.com/DaFr0n/moonraker-obico-ad5x) |
+| `obico-turn` | `ghcr.io/dafr0n/obico-turn` | [obico-turn](https://github.com/DaFr0n/obico-turn) |
+| `obico-ml-intel` (optional) | `ghcr.io/dafr0n/obico-ml-intel` | [obico-ml-intel](https://github.com/DaFr0n/obico-ml-intel) |
 
 - `latest` is built from `main`, and again every Monday to pick up upstream releases.
 - Every `latest` build also gets a dated tag, such as `2.0.0-20261228`. Use one to
   stay on, or return to, a known version.
 - Other branches publish a tag with the branch name, for testing.
 
-Nothing is published unless `scripts/test-images.sh` passes. It starts the images with
-Redis and Coturn, sends traffic through the relay, and upgrades a package 1.x database.
-
-## Containers and original projects
-
-The tested installation uses:
-
-- Obico Server container: [ImageGenius docker-obico](https://github.com/imagegenius/docker-obico)
-  - Application source: [TheSpaghettiDetective/obico-server](https://github.com/TheSpaghettiDetective/obico-server)
-- Moonraker client: [TheSpaghettiDetective/moonraker-obico](https://github.com/TheSpaghettiDetective/moonraker-obico)
-- TURN relay: [Coturn](https://github.com/coturn/coturn)
-- Printer firmware modification: [ZMOD](https://github.com/ghzserg/zmod)
-
-The ImageGenius repository builds the Obico Docker image used by this package;
-it is separate from the upstream Obico Server application repository.
+Nothing is published unless `scripts/test-images.sh` passes. It runs the
+Obico image with Redis and the other two images, sends traffic through the relay, and
+upgrades a package 1.x database.
 
 ## Persistent directories
 
@@ -132,9 +119,8 @@ Do not forward these ports to the printer.
 
 ## TURN configuration
 
-Generate a random TURN shared secret:
-
-    ./scripts/generate-turn-secret.sh
+`scripts/install.sh` creates the secret and `turnserver.conf` for a new installation.
+To do it by hand, see [obico-turn](https://github.com/DaFr0n/obico-turn).
 
 Use exactly the same secret in:
 
@@ -156,7 +142,7 @@ The Obico container also requires:
 The names used by package 1.x (`TURN_SERVER`, `TURN_SECRET`, `TURN_PORT`) still
 work.
 
-See [config-examples/turnserver.conf.example](config-examples/turnserver.conf.example).
+See [turnserver.conf.example](https://github.com/DaFr0n/obico-turn/blob/main/turnserver.conf.example).
 
 Keep Coturn's `verbose` option disabled. Verbose mode can generate very large
 daily log files under `/var/tmp` inside the container and consume the
@@ -180,7 +166,7 @@ This is particularly important for Internet WebRTC connectivity.
 ## moonraker-obico configuration
 
 Copy
-[config-examples/moonraker-obico.cfg.example](config-examples/moonraker-obico.cfg.example)
+[moonraker-obico.cfg.example](https://github.com/DaFr0n/moonraker-obico-ad5x/blob/main/moonraker-obico.cfg.example)
 to:
 
     /mnt/cache/appdata/moonraker-obico/config/moonraker-obico.cfg
@@ -196,29 +182,10 @@ with values appropriate to the installation.
 Do not publish the resulting configuration because it contains the linked
 printer authentication token.
 
-## Webcam performance
-
-The tested AD5X snapshot endpoint was capable of approximately 8-9 snapshots
-per second.
-
-The standard MJPEG WebRTC implementation introduced additional per-packet
-delay which resulted in approximately 1-2 FPS on this setup.
-
-The image changes:
-
-    bandwidth_throttle = 0.004
-
-to:
-
-    bandwidth_throttle = 0.0005
-
-On the tested AD5X this substantially improved WebRTC camera frame rate while
-remaining below the camera/snapshot endpoint's practical limit.
-
 ## Updating containers
 
-Update the containers in Unraid as usual. If upstream changes the code that these
-images depend on, the build fails and `latest` stays on the last working version.
+Update the containers in Unraid as usual. If upstream changes the code that an
+image depends on, the build fails and `latest` stays on the last working version.
 
 Back up appdata before updating, and run `scripts/verify.sh` afterwards.
 
@@ -260,8 +227,8 @@ should include opening the Obico WebRTC camera from outside the home network.
 
 ## Unraid templates
 
-The `templates` directory contains development copies exported from Unraid
-dockerMan. They have not been certified as Community Applications templates.
+`templates/Obico-AD5X.xml` is the template for the Obico container. The other
+templates are in their own repositories. They are based on exports from Unraid dockerMan. They have not been certified as Community Applications templates.
 
 Review and test them through Unraid dockerMan before submitting them to
 Community Applications. Replace example values with the values for the target
@@ -269,11 +236,27 @@ installation.
 
 ## Upstream projects, source and attribution
 
-See [UPSTREAM.md](UPSTREAM.md) for the original projects and the upstream code that
-each edit depends on.
+| Project | Used for | Licence |
+|---|---|---|
+| [Obico Server](https://github.com/TheSpaghettiDetective/obico-server) by TheSpaghettiDetective | The application | AGPL-3.0 |
+| [docker-obico](https://github.com/imagegenius/docker-obico) by ImageGenius | The base image | GPL-3.0 |
+| [Moonraker-Obico](https://github.com/TheSpaghettiDetective/moonraker-obico) by TheSpaghettiDetective | Built in [moonraker-obico-ad5x](https://github.com/DaFr0n/moonraker-obico-ad5x) | AGPL-3.0 |
+| [Coturn](https://github.com/coturn/coturn) by the Coturn project | Built in [obico-turn](https://github.com/DaFr0n/obico-turn) | BSD 3-Clause |
+| [Z-Mod](https://github.com/ghzserg/zmod) by ghzserg | The printer software this setup is adapted for. Not included | Apache-2.0 |
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party code and
-licensing information.
+The Obico image changes one upstream file at startup, `backend/lib/relay.py`.
+[`obico/entrypoint.sh`](obico/entrypoint.sh) contains every change. The image's labels
+record the exact upstream image and the commit of this repository.
+
+Version 1.x used pull requests
+[#1157](https://github.com/TheSpaghettiDetective/obico-server/pull/1157) and
+[#130](https://github.com/TheSpaghettiDetective/moonraker-obico/pull/130) by
+[ddm-j](https://github.com/ddm-j), which upstream has since replaced with its own relay
+support.
+
+See [UPSTREAM.md](UPSTREAM.md) for the upstream code that each change depends on, and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
+[LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt) for licensing.
 
 ## Status
 

@@ -24,7 +24,8 @@ by [ddm-j](https://github.com/ddm-j). It was closed without merging on 5 Decembe
 - **Original project:** [TheSpaghettiDetective/moonraker-obico](https://github.com/TheSpaghettiDetective/moonraker-obico)
 - **Checked versions:** 2.2.7, 2.2.8 and `master` at `044b2cebb9dc2f2a3151559b7c64b4d93b9a95f1`
 
-`moonraker-obico/zmod-entrypoint.sh` makes three edits:
+The image is built in [moonraker-obico-ad5x](https://github.com/DaFr0n/moonraker-obico-ad5x). Its `zmod-entrypoint.sh` makes three
+edits:
 
 - `moonraker_conn.py`: turns off the `ensure_api_key()` call
 - `moonraker_conn.py`: removes the `X-Api-Key` websocket header
@@ -60,15 +61,15 @@ which the automatic tests check before each release.
 - **Project and source:** [coturn/coturn](https://github.com/coturn/coturn)
 - **Docker image:** [coturn/coturn on Docker Hub](https://hub.docker.com/r/coturn/coturn)
 
-The official Coturn Docker image is used without modification. This
-repository provides only an example configuration and Unraid template.
+Coturn is used without modification. [obico-turn](https://github.com/DaFr0n/obico-turn) rebuilds the official image
+with tests, an example configuration and an Unraid template.
 
 ## Unraid
 
 - **Unraid:** [Unraid](https://unraid.net/)
 - **Community Applications:** [Community Applications plugin](https://github.com/CommunityApplications/Community-Applications)
 
-The XML files in `templates/` are development exports. They are not claimed
+The Unraid templates are development exports. They are not claimed
 to be official Unraid or Community Applications templates.
 
 ## Licensing

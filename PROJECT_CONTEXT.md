@@ -38,20 +38,25 @@ Expected Docker containers:
 ```text
 ghcr.io/dafr0n/obico-ad5x:latest
 ghcr.io/dafr0n/moonraker-obico-ad5x:latest
-coturn/coturn:latest          (host networking, unmodified)
+ghcr.io/dafr0n/obico-turn:latest             (host networking, unmodified Coturn)
 ```
 
-The first two are built by `.github/workflows/publish.yml` from
-`ghcr.io/imagegenius/obico:latest` and
-`ghcr.io/thespaghettidetective/moonraker-obico:latest`. Images are pushed only after
-`scripts/test-images.sh` passes, including an upgrade from package 1.x.
+Each image has its own repository, which builds, tests and publishes it:
+
+- `obico-ad5x`: this repository, from `ghcr.io/imagegenius/obico:latest`
+- `moonraker-obico-ad5x`: https://github.com/DaFr0n/moonraker-obico-ad5x
+- `obico-turn`: https://github.com/DaFr0n/obico-turn
+- `obico-ml-intel` (optional): https://github.com/DaFr0n/obico-ml-intel
+
+`scripts/test-images.sh` tests this repository's image together with the published
+Moonraker-Obico and TURN images, including an upgrade from package 1.x.
 
 ## Moonraker-Obico Image
 
 The AD5X/ZMOD Moonraker configuration does not use the API-key authentication
 expected by the standard Moonraker-Obico client.
 
-`moonraker-obico/zmod-entrypoint.sh` edits the upstream files in place. It runs
+`zmod-entrypoint.sh` in the moonraker-obico-ad5x repository edits the upstream files in place. It runs
 during the image build, so an incompatible upstream change fails the build:
 
 - disables automatic `self.ensure_api_key()` (required);
@@ -91,20 +96,12 @@ ImageGenius image runs the ML API, web server, Celery and cron in one container,
 upstream's separate limit for `ml_api` cannot be used. The running container should
 report `NanoCpus=4000000000`.
 
-## Coturn
-
-```text
-coturn/coturn:latest
-```
-
-Coturn is run using host networking.
-
 ## Why the Moonraker-Obico Wrapper Exists
 
 The AD5X/ZMOD Moonraker configuration does not use the API-key authentication
 expected by the standard Moonraker-Obico client.
 
-`moonraker-obico/zmod-entrypoint.sh` edits the upstream files in place at startup:
+`zmod-entrypoint.sh` in the moonraker-obico-ad5x repository edits the upstream files in place at startup:
 
 - disables automatic `self.ensure_api_key()` (required; the container stops if missing);
 - removes the websocket `X-Api-Key` header (required; the container stops if missing);
@@ -169,13 +166,7 @@ environment variable.
 
 The two values must match exactly.
 
-The package includes:
-
-```text
-scripts/generate-turn-secret.sh
-```
-
-which generates a new 64-character hexadecimal secret using:
+The obico-turn repository includes `generate-turn-secret.sh`, which generates a new 64-character hexadecimal secret using:
 
 ```text
 openssl rand -hex 32
@@ -226,12 +217,10 @@ Preserve existing working configuration before performing recovery work.
 ```text
 README.md  UPGRADING.md  RECOVERY.md  UPSTREAM.md  PROJECT_CONTEXT.md
 THIRD_PARTY_NOTICES.md  VERSION  .gitignore  LICENSES/
-config-examples/   moonraker-obico.cfg.example, turnserver.conf.example
-moonraker-obico/   Dockerfile, zmod-entrypoint.sh
 obico/             Dockerfile, entrypoint.sh
 .github/workflows/ publish.yml
-scripts/           generate-turn-secret.sh, install.sh, restore.sh, test-images.sh, verify.sh
-templates/         Moonraker-Obico-AD5X.xml, Obico-AD5X.xml, Obico-TURN.xml
+scripts/           install.sh, restore.sh, test-images.sh, verify.sh
+templates/         Obico-AD5X.xml
 ```
 
 ## Future Code Changes
@@ -247,8 +236,8 @@ When investigating a future failure after an upstream Docker image update:
 7. Validate the running container after changing a patch.
 8. Update this package if the known-good implementation changes.
 
-The most important files to review first are `moonraker-obico/zmod-entrypoint.sh` and
-`obico/entrypoint.sh`, against the upstream files listed in UPSTREAM.md.
+The most important files to review first are `obico/entrypoint.sh` here and
+`zmod-entrypoint.sh` in moonraker-obico-ad5x, against the upstream files listed in UPSTREAM.md.
 
 ## Validation
 
@@ -318,3 +307,11 @@ Date: 2026-12-28
 - `install.sh` now gives user 1000 its Moonraker-Obico config and log folders.
 - Rebuilt `scripts/verify.sh`, which had been corrupted.
 - `scripts/restore.sh` now uses `install.sh`; `RESTORE_README.md` was merged into `RECOVERY.md`.
+
+### 2.1.0
+
+Date: 2026-12-28
+
+- Listed all upstream projects, sources and licences in every repository.
+- Moved the Moonraker-Obico and TURN images, templates and config examples to their own
+  repositories. The image addresses did not change.

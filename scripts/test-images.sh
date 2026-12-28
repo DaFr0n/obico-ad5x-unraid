@@ -1,13 +1,15 @@
 #!/bin/bash
-# Starts the built images with Redis and Coturn and checks that they work
-# together. Used by GitHub Actions before anything is published.
+# Starts the Obico image with Redis and the published Moonraker-Obico and TURN
+# images, and checks that they work together. Used by GitHub Actions before anything is published.
 #
-# usage: test-images.sh OBICO_IMAGE MOONRAKER_IMAGE [OLD_OBICO_IMAGE]
+# usage: test-images.sh OBICO_IMAGE [OLD_OBICO_IMAGE]
 # With OLD_OBICO_IMAGE, the database is first created by package 1.x on that
 # image, to check that an existing installation survives the upgrade.
 set -euo pipefail
 
-OBICO="$1"; MOON="$2"; OLD="${3:-}"
+OBICO="$1"; OLD="${2:-}"
+MOON="${MOON:-ghcr.io/dafr0n/moonraker-obico-ad5x:latest}"
+TURN="${TURN:-ghcr.io/dafr0n/obico-turn:latest}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NET=ad5x-test; TOKEN=ad5xtesttoken; TURN_IP=172.30.55.10
 WORK="$(mktemp -d)"
@@ -48,7 +50,7 @@ SECRET="$(sudo cat "$WORK/appdata/obico-turn/turn-secret.txt")"
 sudo chmod 644 "$WORK/appdata/obico-turn/turnserver.conf"   # Unraid runs it the same way, but as a different user here
 docker run -d --name t-turn --network "$NET" --ip "$TURN_IP" \
     -v "$WORK/appdata/obico-turn/turnserver.conf:/etc/coturn/turnserver.conf:ro" \
-    coturn/coturn:latest -c /etc/coturn/turnserver.conf >/dev/null
+    "$TURN" >/dev/null
 sleep 3
 [ "$(docker inspect -f '{{.State.Running}}' t-turn)" = true ] || die "Coturn does not start with the installed config"
 ok "Coturn starts with turnserver.conf from install.sh"
@@ -107,18 +109,14 @@ docker restart t-obico >/dev/null; sleep 5; wait_web
 printer_api >/dev/null || die "printer API failed after a restart"
 ok "Obico survives a restart"
 
-# Moonraker-Obico: all three edits, and the app builds its Janus config from the relay.
+# Moonraker-Obico builds its Janus config from what this server sent.
 docker run --rm --entrypoint /opt/venv/bin/python -e RELAY="$RELAY" -w /tmp "$MOON" -c '
-import json, os, pathlib, moonraker_obico, moonraker_obico.app
+import json, os
 from moonraker_obico import janus_config_builder as j
-d = pathlib.Path(moonraker_obico.__path__[0])
-conn = (d / "moonraker_conn.py").read_text(); cam = (d / "webcam_stream.py").read_text()
-assert "# ZMOD PATCH: self.ensure_api_key()" in conn and "X-Api-Key: {}" not in conn
-assert "bandwidth_throttle = 0.0005" in cam and "bandwidth_throttle = 0.004" not in cam
 lines = j.janus_relay_lines({"ice_servers": [json.loads(os.environ["RELAY"])]})
 assert "turn_port = 3478" in lines and "turn_type = \"udp\"" in lines, lines
 '
-ok "Moonraker-Obico edits active and relay accepted"
+ok "Moonraker-Obico accepts the relay from this server"
 
 docker run -d --name t-moon -v "$WORK/appdata/moonraker-obico/config:/opt/printer_data/config" \
     -v "$WORK/appdata/moonraker-obico/logs:/opt/printer_data/logs" "$MOON" >/dev/null

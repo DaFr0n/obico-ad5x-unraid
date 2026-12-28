@@ -11,7 +11,7 @@ the scripts in this repository:
 - [Obico Server](https://github.com/TheSpaghettiDetective/obico-server):
   `backend/lib/relay.py`
 - [Moonraker-Obico](https://github.com/TheSpaghettiDetective/moonraker-obico):
-  `moonraker_conn.py` and `webcam_stream.py`
+  `moonraker_conn.py` and `webcam_stream.py`, now in [moonraker-obico-ad5x](https://github.com/DaFr0n/moonraker-obico-ad5x)
 
 Earlier versions, which remain in the Git history, contained files derived from
 Obico Server PR #1157 (commit `23792950dfe52326c0d129811dfc14c736a9e4c0`) and

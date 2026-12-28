@@ -38,7 +38,9 @@ In Unraid, edit each container (with Advanced View on for Extra Parameters):
 2. `moonraker-obico`
    - Repository: `ghcr.io/dafr0n/moonraker-obico-ad5x:latest`
    - Extra Parameters: remove `--entrypoint /zmod-entrypoint.sh`
-3. Update `obico-turn`. Its settings stay the same.
+3. `obico-turn` (optional; the official `coturn/coturn` image also keeps working)
+   - Repository: `ghcr.io/dafr0n/obico-turn:latest`
+   - Its other settings stay the same.
 4. If you use `obico-ml-intel`, recreate it. It shares the network of the `obico`
    container and loses it when `obico` is recreated.
 5. Run `bash scripts/verify.sh`.
