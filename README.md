@@ -7,14 +7,17 @@ Unraid Docker containers.
 This project provides:
 
 - AD5X/ZMOD compatibility for [Moonraker-Obico](https://github.com/TheSpaghettiDetective/moonraker-obico)
-- Self-hosted TURN support for [Obico Server](https://github.com/TheSpaghettiDetective/obico-server) WebRTC
+- Setup of [Obico Server](https://github.com/TheSpaghettiDetective/obico-server)'s built-in video relay with a local TURN server
 - [Coturn](https://github.com/coturn/coturn) configuration examples
-- Persistent Unraid-friendly patches
+- Small startup edits that keep upstream updates working
 - Improved MJPEG WebRTC performance for the AD5X camera
 - Configuration examples and verification tools
 
 This is an unofficial community project and is not affiliated with Obico,
 FlashForge, ZMOD, Coturn or Unraid.
+
+**Upgrading from 1.x?** Follow [UPGRADING.md](UPGRADING.md) before you update any
+container.
 
 ## Why is this needed?
 
@@ -31,21 +34,15 @@ with its requests. On this configuration Moonraker rejects the supplied key.
 The included startup wrapper disables API-key acquisition and the X-Api-Key
 WebSocket header without modifying the printer.
 
-### 2. Self-hosted WebRTC TURN
+### 2. Video relay port
 
-The self-hosted TURN implementation in this package is based on proposed
-upstream changes that have not yet been merged into the official projects:
+Since release 2026.11.26, Obico Server can give the web page, the mobile app and
+the printer the address of your own TURN relay. Moonraker-Obico uses it from
+version 2.2.7. Upstream hardcodes ports 80 and 443 for the relay. Unraid's web
+interface normally uses port 80, so the Obico startup wrapper changes the relay
+port to 3478.
 
-- [Obico Server PR #1157 — Server-side TURN configuration for WebRTC webcam streaming](https://github.com/TheSpaghettiDetective/obico-server/pull/1157)
-- [Moonraker-Obico PR #130 — Use the TURN server configured on obico-server](https://github.com/TheSpaghettiDetective/moonraker-obico/pull/130)
-
-Both pull requests were still open and unmerged when this package was reviewed
-on 20 November 2026. This repository carries the compatibility files needed
-for the tested installation; it does not imply that these changes are part of
-the current official releases.
-
-A local [Coturn](https://github.com/coturn/coturn) container provides the TURN
-relay.
+A local [Coturn](https://github.com/coturn/coturn) container provides the relay.
 
 ## Architecture
 
@@ -132,15 +129,17 @@ Use exactly the same secret in:
 
 2. Obico environment:
 
-       TURN_SECRET=YOUR_SECRET
+       RELAY_SECRETS=YOUR_SECRET
 
 The secret must never be committed to a public repository.
 
 The Obico container also requires:
 
-    TURN_SERVER=YOUR_UNRAID_IP
-    TURN_PORT=3478
-    TURN_TRANSPORTS=udp,tcp
+    RELAY_HOST=YOUR_UNRAID_IP
+    RELAY_PORT=3478
+
+The names used by package 1.x (`TURN_SERVER`, `TURN_SECRET`, `TURN_PORT`) still
+work.
 
 See [config-examples/turnserver.conf.example](config-examples/turnserver.conf.example).
 
@@ -190,7 +189,7 @@ per second.
 The standard MJPEG WebRTC implementation introduced additional per-packet
 delay which resulted in approximately 1-2 FPS on this setup.
 
-The included tested patch changes:
+The startup wrapper changes:
 
     bandwidth_throttle = 0.004
 
@@ -203,20 +202,19 @@ remaining below the camera/snapshot endpoint's practical limit.
 
 ## Updating containers
 
-The startup wrappers apply the compatibility patches each time their
-containers start.
+The wrappers edit the upstream files each time the containers start:
 
-The ZMOD compatibility wrapper deliberately checks for expected upstream code
-before modifying it.
+- If the Moonraker authentication code has changed, `moonraker-obico` stops with
+  an error, because it cannot connect to the printer without that edit.
+- If the relay code has changed, `obico` starts without a relay and logs a
+  warning. Failure detection keeps working; remote video may not.
+- If the webcam throttle has changed, `moonraker-obico` logs a warning.
 
-If an upstream image changes incompatibly, the wrapper should fail rather
-than silently patch unexpected code.
+Back up appdata before updating, and run `scripts/verify.sh` afterwards.
 
-Because this project currently relies on compatibility patches taken from
-unmerged upstream pull requests and on specific upstream container layouts,
-test container updates before relying on them. The upstream PRs may change,
-be closed, or be merged differently. Re-check their status before removing
-any local patches.
+If you run the ML API in a container that shares the `obico` network, such as
+[obico-ml-intel](https://github.com/DaFr0n/obico-ml-intel), recreate it whenever
+you recreate `obico`.
 
 ## Security
 
@@ -228,15 +226,13 @@ Never publish:
 - private application configuration
 - other credentials from appdata
 
-**Important Django security setting:** the upstream-derived `obico/settings.py`
-retains Obico's public fallback `SECRET_KEY` when `DJANGO_SECRET_KEY` is not
-provided. Set a unique, randomly generated `DJANGO_SECRET_KEY` for a new
-installation and keep it private. The Unraid template exposes this as a
-masked environment variable. On an existing installation, check and preserve
-its current key before changing it; changing the key can affect existing
-signed media URLs and sessions. Follow
-[Obico's secret-key guidance](https://www.obico.io/docs/server-guides/configure/#re-generate-django-secret-key)
-before rotating it.
+If `DJANGO_SECRET_KEY` is not set, the server generates its own key and keeps it in
+`/config/.django_secret_key`. Include that file in your backups. If you already set
+`DJANGO_SECRET_KEY`, keep its current value.
+
+If a reverse proxy is in front of Obico, set `NUM_TRUSTED_PROXIES` to the number of
+proxies. See
+[Obico's reverse proxy guide](https://www.obico.io/docs/server-guides/advanced/reverse-proxy/).
 
 Example configuration files in this repository contain placeholders only.
 
@@ -263,8 +259,8 @@ installation.
 
 ## Upstream projects, source and attribution
 
-See [UPSTREAM.md](UPSTREAM.md) for the original projects, the exact pull
-requests/commits used as patch sources, and the current upstream status.
+See [UPSTREAM.md](UPSTREAM.md) for the original projects and the upstream code that
+each edit depends on.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party code and
 licensing information.

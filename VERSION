@@ -1,6 +1,9 @@
 Obico AD5X/ZMOD Community Package
-Package version: 1.0.0
+Package version: 2.0.0
 Created: 2026-09-27
+Updated: 2026-12-28
 Target: Unraid + FlashForge AD5X + ZMOD
-Status: Known-good
+Status: Tested against upstream source; not yet confirmed on a live installation
+Checked against: Obico Server 2026.12.22 (3c9c9d33), Moonraker-Obico 2.2.7, 2.2.8 and master 044b2ceb
+Requires: Obico Server 2026.11.26 or later, Moonraker-Obico 2.2.7 or later
 Purpose: Recovery / reproducibility / future development reference

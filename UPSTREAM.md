@@ -10,36 +10,29 @@ or affiliated with Obico, FlashForge, ZMOD, Coturn, ImageGenius or Unraid.
 
 - **Original application:** [TheSpaghettiDetective/obico-server](https://github.com/TheSpaghettiDetective/obico-server)
 - **Docker image used:** [ImageGenius/docker-obico](https://github.com/imagegenius/docker-obico)
-- **TURN feature patch source:** [PR #1157 — Server-side TURN configuration for WebRTC webcam streaming](https://github.com/TheSpaghettiDetective/obico-server/pull/1157)
-- **PR author:** [ddm-j](https://github.com/ddm-j)
-- **Patch head commit:** [23792950dfe52326c0d129811dfc14c736a9e4c0](https://github.com/ddm-j/obico-server/commit/23792950dfe52326c0d129811dfc14c736a9e4c0)
+- **Checked release:** [2026.12.22](https://github.com/TheSpaghettiDetective/obico-server/releases/tag/2026.12.22), commit `3c9c9d331dce33638d64bd024de84fb7119f0a1d`
 
-The Obico backend compatibility files and bundled frontend build in
-`obico/` are based on that proposed PR implementation. The local entrypoint
-copies the backend files into the ImageGenius container and installs the
-corresponding frontend build.
+`obico/entrypoint.sh` edits the two URL lists in `backend/lib/relay.py`, which
+hardcode ports 80 and 443. Nothing else is changed.
 
-**Upstream status checked 20 November 2026:** PR #1157 was open and unmerged.
-It is a pull request against the upstream Obico Server project, not a merged
-release feature. Re-check the PR and the ImageGenius image layout before
-updating the local patch.
+Package 1.x used [PR #1157](https://github.com/TheSpaghettiDetective/obico-server/pull/1157)
+by [ddm-j](https://github.com/ddm-j). It was closed without merging on 5 December
+2026, after upstream added its own relay support in 2026.11.26.
 
 ## Moonraker-Obico
 
 - **Original project:** [TheSpaghettiDetective/moonraker-obico](https://github.com/TheSpaghettiDetective/moonraker-obico)
-- **TURN-agent patch source:** [PR #130 — Use the TURN server configured on obico-server](https://github.com/TheSpaghettiDetective/moonraker-obico/pull/130)
-- **PR author:** [ddm-j](https://github.com/ddm-j)
-- **Patch head commit:** [a497ffdd51388e382cab48f10fda83a0a1bc4959](https://github.com/ddm-j/moonraker-obico/commit/a497ffdd51388e382cab48f10fda83a0a1bc4959)
+- **Checked versions:** 2.2.7, 2.2.8 and `master` at `044b2cebb9dc2f2a3151559b7c64b4d93b9a95f1`
 
-The files in `moonraker-obico/` include the AD5X/ZMOD startup wrapper and
-compatibility copies for webcam streaming and Janus TURN configuration. The
-TURN-related code is based on the proposed PR implementation; the ZMOD
-Moonraker API-key workaround is an additional community compatibility patch.
+`moonraker-obico/zmod-entrypoint.sh` makes three edits:
 
-**Upstream status checked 20 November 2026:** PR #130 was open and unmerged.
-The package therefore retains its local patch rather than assuming the
-official Moonraker-Obico container already supports server-supplied TURN
-configuration.
+- `moonraker_conn.py`: turns off the `ensure_api_key()` call
+- `moonraker_conn.py`: removes the `X-Api-Key` websocket header
+- `webcam_stream.py`: changes `bandwidth_throttle` from `0.004` to `0.0005`
+
+Package 1.x used [PR #130](https://github.com/TheSpaghettiDetective/moonraker-obico/pull/130)
+by [ddm-j](https://github.com/ddm-j). It was closed without merging on 5 December
+2026. Version 2.2.7 and later take the relay from the server.
 
 ## ZMOD / FlashForge AD5X
 

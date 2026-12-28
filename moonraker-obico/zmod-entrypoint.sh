@@ -1,12 +1,12 @@
 #!/bin/sh
+# Applies the AD5X/ZMOD edits to Moonraker-Obico, then starts it as normal.
+# Every edit is made in place, so upstream updates to these files are kept.
 set -eu
 
-BASE="/opt/moonraker-obico/moonraker_obico"
+ROOT="${MOONRAKER_OBICO_ROOT:-/opt/moonraker-obico}"
+BASE="$ROOT/moonraker_obico"
 MOONRAKER_FILE="$BASE/moonraker_conn.py"
-
-PATCH_DIR="/zmod-patch"
-WEBCAM_PATCH="$PATCH_DIR/webcam_stream.py"
-BUILDER_PATCH="$PATCH_DIR/janus_config_builder.py"
+WEBCAM_FILE="$BASE/webcam_stream.py"
 
 echo "ZMOD PATCH: Checking moonraker-obico compatibility..."
 
@@ -37,21 +37,22 @@ else
     exit 1
 fi
 
+# Raise the MJPEG frame rate. Not essential, so a mismatch only warns.
+if grep -q '^[[:space:]]*bandwidth_throttle = 0\.004$' "$WEBCAM_FILE"; then
+    sed -i 's/^\([[:space:]]*\)bandwidth_throttle = 0\.004$/\1bandwidth_throttle = 0.0005  # AD5X PATCH/' "$WEBCAM_FILE"
+    echo "AD5X PATCH: MJPEG throttle set to 0.0005."
+elif grep -q 'bandwidth_throttle = 0\.0005' "$WEBCAM_FILE"; then
+    echo "AD5X PATCH: MJPEG throttle already set."
+else
+    echo "AD5X PATCH WARNING: MJPEG throttle not found; webcam may be slower."
+fi
+
+# The relay (TURN) settings come from the server since version 2.2.7.
+if ! grep -q "linked_printer.get('relay')" "$WEBCAM_FILE"; then
+    echo "AD5X PATCH WARNING: this image cannot use the server's relay. Update to 2.2.7 or later."
+fi
+
 echo "ZMOD PATCH: Compatibility patch applied successfully."
 
-# Install persistent TURN patches.
-for FILE in webcam_stream.py janus_config_builder.py; do
-    if [ ! -f "$PATCH_DIR/$FILE" ]; then
-        echo "TURN PATCH ERROR: $PATCH_DIR/$FILE not found."
-        exit 1
-    fi
-
-    cp -f "$PATCH_DIR/$FILE" "$BASE/$FILE"
-    chmod 644 "$BASE/$FILE"
-    echo "TURN PATCH: $FILE installed."
-done
-
-echo "TURN PATCH: Persistent TURN integration applied successfully."
-
-exec /opt/moonraker-obico/scripts/docker-entrypoint.sh \
+exec "$ROOT/scripts/docker-entrypoint.sh" \
     -c /opt/printer_data/config/moonraker-obico.cfg

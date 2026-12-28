@@ -12,7 +12,7 @@
   <Support>https://github.com/imagegenius/docker-obico/issues/new/choose</Support>
   <Project>https://github.com/TheSpaghettiDetective/obico-server</Project>
   <ReadMe>https://github.com/imagegenius/docker-obico#readme</ReadMe>
-  <Overview>Self-hosted Obico server with TURN/WebRTC compatibility support for the AD5X/ZMOD community package.</Overview>
+  <Overview>Self-hosted Obico server using its built-in video relay support with a local Coturn server.</Overview>
   <Category>Cloud: Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:3334]</WebUI>
   <TemplateURL/>
@@ -24,7 +24,7 @@
   <DateInstalled/>
   <DonateText/>
   <DonateLink/>
-  <Requires>Requires Redis and the compatibility files supplied by this community package.</Requires>
+  <Requires>Requires Redis and the startup wrapper supplied by this community package.</Requires>
 
   <Config Name="WebUI"
           Target="3334"
@@ -40,7 +40,7 @@
           Target="DJANGO_SECRET_KEY"
           Default=""
           Mode=""
-          Description="Unique randomly generated Django secret key. Keep private. Existing installations should preserve their current value when updating the template."
+          Description="Optional. If empty, the server generates a key and keeps it in /config/.django_secret_key. Existing installations should keep their current value."
           Type="Variable"
           Display="always"
           Required="false"
@@ -66,18 +66,8 @@
           Required="true"
           Mask="false">YOUR_UNRAID_IP</Config>
 
-  <Config Name="TURN Secret"
-          Target="TURN_SECRET"
-          Default=""
-          Mode=""
-          Description="64-character TURN shared secret. Must exactly match static-auth-secret in Coturn."
-          Type="Variable"
-          Display="always"
-          Required="true"
-          Mask="true"></Config>
-
-  <Config Name="TURN Server"
-          Target="TURN_SERVER"
+  <Config Name="Relay Host"
+          Target="RELAY_HOST"
           Default="YOUR_UNRAID_IP"
           Mode=""
           Description="LAN IP or resolvable hostname of the Coturn server."
@@ -86,8 +76,18 @@
           Required="true"
           Mask="false">YOUR_UNRAID_IP</Config>
 
-  <Config Name="TURN Port"
-          Target="TURN_PORT"
+  <Config Name="Relay Secret"
+          Target="RELAY_SECRETS"
+          Default=""
+          Mode=""
+          Description="64-character shared secret. Must exactly match static-auth-secret in Coturn."
+          Type="Variable"
+          Display="always"
+          Required="true"
+          Mask="true"></Config>
+
+  <Config Name="Relay Port"
+          Target="RELAY_PORT"
           Default="3478"
           Mode=""
           Description="Coturn listening port."
@@ -96,25 +96,15 @@
           Required="true"
           Mask="false">3478</Config>
 
-  <Config Name="TURN Transports"
-          Target="TURN_TRANSPORTS"
-          Default="udp,tcp"
+  <Config Name="Trusted Proxies"
+          Target="NUM_TRUSTED_PROXIES"
+          Default="0"
           Mode=""
-          Description="TURN transports advertised by Obico."
+          Description="Number of reverse proxies in front of Obico, for example 1 for one NGINX or Cloudflare Tunnel. Leave at 0 for direct access."
           Type="Variable"
           Display="always"
           Required="true"
-          Mask="false">udp,tcp</Config>
-
-  <Config Name="TURN Patch"
-          Target="/config/turn-patch"
-          Default="/mnt/cache/appdata/obico/turn-patch"
-          Mode="rw"
-          Description="Persistent Obico server and frontend TURN compatibility patch directory."
-          Type="Path"
-          Display="always"
-          Required="true"
-          Mask="false">/mnt/cache/appdata/obico/turn-patch</Config>
+          Mask="false">0</Config>
 
   <Config Name="Appdata"
           Target="/config"

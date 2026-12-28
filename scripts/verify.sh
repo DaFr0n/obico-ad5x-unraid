@@ -59,11 +59,11 @@ else
 fi
 
 if docker exec moonraker-obico \
-    grep -q "turn=self.linked_printer.get('turn')" \
+    grep -q "linked_printer.get('relay')" \
     /opt/moonraker-obico/moonraker_obico/webcam_stream.py 2>/dev/null; then
-    pass "moonraker-obico TURN integration active"
+    pass "moonraker-obico takes the relay from the server"
 else
-    fail "moonraker-obico TURN integration not detected"
+    fail "moonraker-obico cannot use the server relay; update to 2.2.7 or later and recreate the container"
 fi
 
 if docker exec moonraker-obico \
@@ -90,44 +90,33 @@ else
     warn "moonraker-obico persistent logs mount missing"
 fi
 
-if docker inspect obico --format '{{range .Mounts}}{{println .Destination}}{{end}}' 2>/dev/null |
-    grep -qx '/config/turn-patch'; then
-    pass "Obico TURN patch directory mounted"
+if docker exec obico test -e /app/obico/backend/lib/turn.py 2>/dev/null; then
+    fail "Obico still contains package 1.x files; recreate the container"
 else
-    fail "Obico TURN patch directory not mounted"
+    pass "No package 1.x files in the Obico container"
 fi
 
-if docker exec obico sh -c '
-    grep -q "TURN_SERVER = os.environ.get" /app/obico/backend/config/settings.py &&
-    grep -q "def turn_config" /app/obico/backend/lib/turn.py &&
-    grep -q "turn_config" /app/obico/backend/app/context_processors.py &&
-    grep -q "turn_config" /app/obico/backend/api/octoprint_views.py
-' 2>/dev/null; then
-    pass "Obico backend TURN compatibility patch installed"
+if [ "$(docker exec obico grep -c 'AD5X PATCH: relay port' /app/obico/backend/lib/relay.py 2>/dev/null)" = 2 ]; then
+    pass "Obico relay port patch active"
 else
-    fail "Obico backend TURN compatibility patch not detected"
-fi
-
-if docker exec obico test -s /app/obico/frontend/builds/frontend/js/root.js 2>/dev/null; then
-    pass "Obico TURN-enabled frontend build installed"
-else
-    fail "Obico TURN-enabled frontend build not detected"
+    fail "Obico relay port patch not detected; check: docker logs obico"
 fi
 
 echo
 
+# TURN_* are the names used by package 1.x; the wrapper still accepts them.
 if docker exec obico sh -c \
-    'test -n "${TURN_SERVER:-}" && test -n "${TURN_PORT:-}" && test -n "${TURN_SECRET:-}"' \
+    'test -n "${RELAY_HOST:-${TURN_SERVER:-}}" && test -n "${RELAY_SECRETS:-${TURN_SECRET:-}}"' \
     2>/dev/null; then
-    pass "Obico TURN environment configured"
+    pass "Obico relay environment configured"
 else
-    fail "Obico TURN environment incomplete"
+    fail "Obico relay environment incomplete"
 fi
 
-if docker exec obico sh -c 'test -n "${DJANGO_SECRET_KEY:-}"' 2>/dev/null; then
-    pass "Unique Django secret key environment variable is set"
+if docker exec obico sh -c 'test -n "${DJANGO_SECRET_KEY:-}" || test -s /config/.django_secret_key' 2>/dev/null; then
+    pass "Obico has its own Django secret key"
 else
-    warn "DJANGO_SECRET_KEY is not set; upstream default SECRET_KEY fallback may be in use"
+    fail "Obico has no Django secret key of its own"
 fi
 
 if docker exec obico-turn sh -c \
@@ -137,62 +126,10 @@ else
     fail "Coturn configuration unavailable"
 fi
 
-if docker exec obico-turn sh -c \
-    "! grep -Eiq '^[[:space:]]*verbose([[:space:]]*(#.*)?)?
-echo
-
-# Compare secrets without displaying either secret.
-TURN_FILE_SECRET=$(
-    docker exec obico-turn sh -c \
-    "sed -n 's/^[[:space:]]*static-auth-secret[[:space:]]*=[[:space:]]*//p' /etc/coturn/turnserver.conf | head -n1" \
-    2>/dev/null | tr -d '\r\n'
-)
-
-OBICO_SECRET=$(
-    docker exec obico sh -c 'printf "%s" "${TURN_SECRET:-}"' 2>/dev/null
-)
-
-if [ -n "$TURN_FILE_SECRET" ] && [ -n "$OBICO_SECRET" ]; then
-    if [ "$TURN_FILE_SECRET" = "$OBICO_SECRET" ]; then
-        pass "Obico and Coturn TURN secrets match"
-    else
-        fail "Obico and Coturn TURN secrets do not match"
-    fi
-else
-    fail "Unable to obtain TURN secret from one or both containers"
-fi
-
-unset TURN_FILE_SECRET
-unset OBICO_SECRET
-
-echo
-
-if command -v ss >/dev/null 2>&1; then
-    if ss -lntu 2>/dev/null | grep -q ':3478[[:space:]]'; then
-        pass "TURN port 3478 is listening"
-    else
-        fail "TURN port 3478 does not appear to be listening"
-    fi
-else
-    warn "ss command unavailable; TURN listener not checked"
-fi
-
-echo
-echo "============================"
-echo "PASS: $PASS"
-echo "WARN: $WARN"
-echo "FAIL: $FAIL"
-
-if [ "$FAIL" -gt 0 ]; then
-    exit 1
-fi
-
-exit 0
- /etc/coturn/turnserver.conf" \
-    2>/dev/null; then
-    pass "Coturn verbose logging disabled"
-else
+if docker exec obico-turn grep -Eiq '^[[:space:]]*verbose' /etc/coturn/turnserver.conf 2>/dev/null; then
     fail "Coturn verbose logging is enabled; remove the verbose option from the persistent configuration"
+else
+    pass "Coturn verbose logging disabled"
 fi
 
 echo
@@ -205,7 +142,7 @@ TURN_FILE_SECRET=$(
 )
 
 OBICO_SECRET=$(
-    docker exec obico sh -c 'printf "%s" "${TURN_SECRET:-}"' 2>/dev/null
+    docker exec obico sh -c 'S="${RELAY_SECRETS:-${TURN_SECRET:-}}"; printf "%s" "${S%%,*}"' 2>/dev/null
 )
 
 if [ -n "$TURN_FILE_SECRET" ] && [ -n "$OBICO_SECRET" ]; then

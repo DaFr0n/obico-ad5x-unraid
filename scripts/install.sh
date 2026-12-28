@@ -4,9 +4,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-OBICO_DIR="/mnt/cache/appdata/obico"
-MOON_DIR="/mnt/cache/appdata/moonraker-obico"
-TURN_DIR="/mnt/cache/appdata/obico-turn"
+APPDATA="${APPDATA:-/mnt/cache/appdata}"
+OBICO_DIR="$APPDATA/obico"
+MOON_DIR="$APPDATA/moonraker-obico"
+TURN_DIR="$APPDATA/obico-turn"
 
 echo "Obico AD5X/ZMOD Community Installer"
 echo "==================================="
@@ -29,13 +30,7 @@ done
 
 for FILE in \
     "$REPO_DIR/moonraker-obico/zmod-entrypoint.sh" \
-    "$REPO_DIR/moonraker-obico/webcam_stream.py" \
-    "$REPO_DIR/moonraker-obico/janus_config_builder.py" \
-    "$REPO_DIR/obico/entrypoint.sh" \
-    "$REPO_DIR/obico/settings.py" \
-    "$REPO_DIR/obico/context_processors.py" \
-    "$REPO_DIR/obico/octoprint_views.py" \
-    "$REPO_DIR/obico/turn.py"; do
+    "$REPO_DIR/obico/entrypoint.sh"; do
 
     if [ ! -f "$FILE" ]; then
         echo "ERROR: Required package file missing:"
@@ -44,10 +39,22 @@ for FILE in \
     fi
 done
 
-if [ ! -d "$REPO_DIR/obico/frontend-build" ]; then
-    echo "ERROR: Obico frontend-build directory is missing."
-    exit 1
-fi
+# Protect existing sensitive configuration.
+for FILE in \
+    "$TURN_DIR/turnserver.conf" \
+    "$TURN_DIR/turn-secret.txt" \
+    "$MOON_DIR/config/moonraker-obico.cfg"; do
+
+    if [ -e "$FILE" ]; then
+        echo
+        echo "ERROR: Existing configuration detected:"
+        echo "       $FILE"
+        echo
+        echo "Installer stopped to avoid overwriting a working installation."
+        echo "To update an existing installation, run scripts/upgrade.sh instead."
+        exit 1
+    fi
+done
 
 echo "Package files: OK"
 echo
@@ -108,21 +115,6 @@ case "$ANSWER" in
         ;;
 esac
 
-# Protect existing sensitive configuration.
-for FILE in \
-    "$TURN_DIR/turnserver.conf" \
-    "$MOON_DIR/config/moonraker-obico.cfg"; do
-
-    if [ -e "$FILE" ]; then
-        echo
-        echo "ERROR: Existing configuration detected:"
-        echo "       $FILE"
-        echo
-        echo "Installer stopped to avoid overwriting a working installation."
-        exit 1
-    fi
-done
-
 echo
 echo "Creating directories..."
 
@@ -133,48 +125,11 @@ mkdir -p \
     "$MOON_DIR/logs" \
     "$TURN_DIR"
 
-echo "Installing moonraker-obico compatibility files..."
+echo "Installing startup wrappers..."
 
-cp -f \
-    "$REPO_DIR/moonraker-obico/zmod-entrypoint.sh" \
-    "$MOON_DIR/patch/zmod-entrypoint.sh"
-
-cp -f \
-    "$REPO_DIR/moonraker-obico/webcam_stream.py" \
-    "$MOON_DIR/patch/webcam_stream.py"
-
-cp -f \
-    "$REPO_DIR/moonraker-obico/janus_config_builder.py" \
-    "$MOON_DIR/patch/janus_config_builder.py"
-
-chmod 755 "$MOON_DIR/patch/zmod-entrypoint.sh"
-chmod 644 \
-    "$MOON_DIR/patch/webcam_stream.py" \
-    "$MOON_DIR/patch/janus_config_builder.py"
-
-echo "Installing Obico TURN compatibility files..."
-
-cp -f "$REPO_DIR/obico/entrypoint.sh" \
-      "$OBICO_DIR/turn-patch/entrypoint.sh"
-
-cp -f "$REPO_DIR/obico/settings.py" \
-      "$OBICO_DIR/turn-patch/settings.py"
-
-cp -f "$REPO_DIR/obico/context_processors.py" \
-      "$OBICO_DIR/turn-patch/context_processors.py"
-
-cp -f "$REPO_DIR/obico/octoprint_views.py" \
-      "$OBICO_DIR/turn-patch/octoprint_views.py"
-
-cp -f "$REPO_DIR/obico/turn.py" \
-      "$OBICO_DIR/turn-patch/turn.py"
-
-rm -rf "$OBICO_DIR/turn-patch/frontend-build"
-mkdir -p "$OBICO_DIR/turn-patch/frontend-build"
-cp -a "$REPO_DIR/obico/frontend-build/." \
-      "$OBICO_DIR/turn-patch/frontend-build/"
-
-chmod 755 "$OBICO_DIR/turn-patch/entrypoint.sh"
+cp -f "$REPO_DIR/moonraker-obico/zmod-entrypoint.sh" "$MOON_DIR/patch/zmod-entrypoint.sh"
+cp -f "$REPO_DIR/obico/entrypoint.sh" "$OBICO_DIR/turn-patch/entrypoint.sh"
+chmod 755 "$MOON_DIR/patch/zmod-entrypoint.sh" "$OBICO_DIR/turn-patch/entrypoint.sh"
 
 echo "Generating TURN secret..."
 
@@ -244,7 +199,7 @@ echo
 echo "==================================="
 echo "Installation files created."
 echo
-echo "Obico patch:"
+echo "Obico wrapper:"
 echo "  $OBICO_DIR/turn-patch"
 echo
 echo "moonraker-obico:"
@@ -264,13 +219,12 @@ echo "1. Install/configure Redis and Obico."
 echo
 echo "2. Enter these values in the Obico template:"
 echo "     HOST_IP=$UNRAID_IP"
-echo "     TURN_SERVER=$UNRAID_IP"
-echo "     TURN_PORT=3478"
-echo "     TURN_TRANSPORTS=udp,tcp"
+echo "     RELAY_HOST=$UNRAID_IP"
+echo "     RELAY_PORT=3478"
 echo
 echo "3. Copy the TURN secret from:"
 echo "     $SECRET_FILE"
-echo "   into the Obico TURN_SECRET field."
+echo "   into the Obico RELAY_SECRETS field."
 echo
 echo "4. Install Obico-TURN."
 echo

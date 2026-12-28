@@ -69,134 +69,43 @@ coturn/coturn:latest
 
 Coturn is run using host networking.
 
-## Why the Moonraker-Obico Patch Exists
+## Why the Moonraker-Obico Wrapper Exists
 
-The AD5X/ZMOD Moonraker configuration does not use the API-key authentication expected by the standard Moonraker-Obico client.
+The AD5X/ZMOD Moonraker configuration does not use the API-key authentication
+expected by the standard Moonraker-Obico client.
 
-The ZMOD startup wrapper therefore patches the upstream Moonraker-Obico installation at container startup.
+`moonraker-obico/zmod-entrypoint.sh` edits the upstream files in place at startup:
 
-The compatibility wrapper:
+- disables automatic `self.ensure_api_key()` (required; the container stops if missing);
+- removes the websocket `X-Api-Key` header (required; the container stops if missing);
+- sets `bandwidth_throttle = 0.0005` for the webcam (optional; only warns if missing).
 
-1. checks that the expected upstream source files exist;
-2. disables automatic `self.ensure_api_key()`;
-3. disables the Moonraker websocket `X-Api-Key` header;
-4. installs the persistent TURN-related Python files;
-5. starts the normal upstream Docker entrypoint.
-
-Important patch locations:
-
-```text
-moonraker-obico/zmod-entrypoint.sh
-moonraker-obico/webcam_stream.py
-moonraker-obico/janus_config_builder.py
-```
-
-The live container currently verifies the important changes with:
-
-```text
-# ZMOD PATCH: self.ensure_api_key()
-```
-
-and:
-
-```text
-turn=self.linked_printer.get('turn')
-```
-
-and:
-
-```text
-bandwidth_throttle = 0.0005
-```
+It then starts the normal upstream entrypoint. Whole-file replacements are avoided
+on purpose: package 1.x used them and they broke when upstream changed.
 
 ## Moonraker-Obico Mount Layout
 
-Known-good live layout:
-
 ```text
-/mnt/cache/appdata/moonraker-obico/patch/zmod-entrypoint.sh
-    -> /zmod-entrypoint.sh          [ro]
-
-/mnt/cache/appdata/moonraker-obico/patch
-    -> /zmod-patch                   [ro]
-
-/mnt/cache/appdata/moonraker-obico/config
-    -> /opt/printer_data/config      [rw]
-
-/mnt/cache/appdata/moonraker-obico/logs
-    -> /opt/printer_data/logs        [rw]
+/mnt/cache/appdata/moonraker-obico/patch/zmod-entrypoint.sh -> /zmod-entrypoint.sh     [ro]
+/mnt/cache/appdata/moonraker-obico/config                   -> /opt/printer_data/config [rw]
+/mnt/cache/appdata/moonraker-obico/logs                     -> /opt/printer_data/logs   [rw]
 ```
 
-The obsolete direct TURN config mount into Moonraker-Obico was removed.
+Installations upgraded from 1.x may also mount the patch folder at `/zmod-patch`.
+It is no longer used and does no harm.
 
-The current package does **not** rely on a separate:
+## Obico Server Relay Wrapper
 
-```text
-/opt/obico-turn/turnserver.conf
-```
+`obico/entrypoint.sh` is installed at `/config/turn-patch/entrypoint.sh`. The folder
+keeps its 1.x name so that existing containers still find it.
 
-mount inside Moonraker-Obico.
+Obico Server has built-in relay support since 2026.11.26 (`backend/lib/relay.py`),
+configured with `RELAY_HOST` and `RELAY_SECRETS`. It hardcodes ports 80 and 443. The
+wrapper changes them to `RELAY_PORT` (default 3478), accepts the old `TURN_*` variable
+names, and starts the server without a relay if it cannot apply the edit.
 
-## Obico Server TURN Patch
-
-The Obico server has a custom entrypoint:
-
-```text
-obico/entrypoint.sh
-```
-
-It installs these compatibility files into the running ImageGenius Obico container:
-
-```text
-settings.py
-context_processors.py
-octoprint_views.py
-turn.py
-```
-
-It also installs the bundled frontend build.
-
-The live container uses:
-
-```text
-/config/turn-patch
-```
-
-for these files.
-
-The frontend build is required because the server-side TURN configuration is exposed to the WebRTC frontend.
-
-## TURN Upstream Basis
-
-The Obico server TURN implementation corresponds exactly to upstream Obico PR #1157:
-
-Title:
-
-```text
-Server-side TURN configuration for WebRTC webcam streaming
-```
-
-Commit:
-
-```text
-23792950dfe52326c0d129811dfc14c736a9e4c0
-```
-
-The eight critical files compared against that exact commit matched byte-for-byte during validation.
-
-The implementation supports TURN configuration being supplied to authenticated clients/printer agents and supports shared-secret credentials.
-
-The upstream PR was checked directly rather than assuming the local snapshot was equivalent.
-
-## Moonraker-Obico TURN Upstream Basis
-
-The TURN-agent functionality is based on upstream Moonraker-Obico PR #130:
-
-```text
-Use the TURN server configured on obico-server
-```
-
-The package retains the required compatibility files because the installed upstream container may not yet provide the required behaviour in the version being used.
+Upstream PRs #1157 and #130, which package 1.x was based on, were closed without
+merging on 5 December 2026.
 
 ## Coturn
 
@@ -223,7 +132,7 @@ turnserver.conf
 and the Obico container's:
 
 ```text
-TURN_SECRET
+RELAY_SECRETS
 ```
 
 environment variable.
@@ -284,45 +193,15 @@ Preserve existing working configuration before performing recovery work.
 
 ## Known Package Contents
 
-The intended package contains:
-
 ```text
-README.md
-RESTORE_README.md
-UPSTREAM.md
-PROJECT_CONTEXT.md
-VERSION
-.gitignore
-
-config-examples/
-    moonraker-obico.cfg.example
-    turnserver.conf.example
-
-moonraker-obico/
-    janus_config_builder.py
-    webcam_stream.py
-    zmod-entrypoint.sh
-
-obico/
-    context_processors.py
-    entrypoint.sh
-    octoprint_views.py
-    settings.py
-    turn.py
-    frontend-build/
-
-scripts/
-    generate-turn-secret.sh
-    install.sh
-    verify.sh
-
-templates/
-    Moonraker-Obico-AD5X.xml
-    Obico-AD5X.xml
-    Obico-TURN.xml
+README.md  UPGRADING.md  RECOVERY.md  UPSTREAM.md  PROJECT_CONTEXT.md
+THIRD_PARTY_NOTICES.md  VERSION  .gitignore  LICENSES/
+config-examples/   moonraker-obico.cfg.example, turnserver.conf.example
+moonraker-obico/   zmod-entrypoint.sh
+obico/             entrypoint.sh
+scripts/           generate-turn-secret.sh, install.sh, restore.sh, upgrade.sh, verify.sh
+templates/         Moonraker-Obico-AD5X.xml, Obico-AD5X.xml, Obico-TURN.xml
 ```
-
-No upstream full-source snapshot is required for normal recovery.
 
 ## Future Code Changes
 
@@ -337,19 +216,8 @@ When investigating a future failure after an upstream Docker image update:
 7. Validate the running container after changing a patch.
 8. Update this package if the known-good implementation changes.
 
-The most important files to review first are:
-
-```text
-moonraker-obico/zmod-entrypoint.sh
-moonraker-obico/webcam_stream.py
-moonraker-obico/janus_config_builder.py
-
-obico/entrypoint.sh
-obico/settings.py
-obico/context_processors.py
-obico/octoprint_views.py
-obico/turn.py
-```
+The most important files to review first are `moonraker-obico/zmod-entrypoint.sh` and
+`obico/entrypoint.sh`, against the upstream files listed in UPSTREAM.md.
 
 ## Validation
 
@@ -381,25 +249,9 @@ See `UPSTREAM.md` for the upstream project and PR references.
 
 ## Current Status
 
-Status:
-
-```text
-Known-good
-```
-
-Target:
-
-```text
-Unraid + FlashForge AD5X + ZMOD + self-hosted Obico + Moonraker-Obico + Coturn
-```
-
-Package role:
-
-```text
-Recovery / reproducibility / future development reference
-```
-
-It is not required for the running containers once the compatibility files have been installed into their appdata directories.
+2.0.0 was tested against upstream source code and a local Coturn server. It has not
+yet been confirmed on the live Unraid installation. The startup wrappers are needed by
+the running containers; the rest of the package is for recovery and reference.
 
 ## Change History
 
@@ -423,3 +275,13 @@ Major components:
 - recovery documentation.
 
 The package was intentionally reduced from an earlier development snapshot by removing the full upstream Obico source tree and troubleshooting/backup files. The final package was approximately 33 MB.
+
+### 2.0.0
+
+Date: 2026-12-28
+
+- Replaced the PR #1157 and PR #130 files and the bundled frontend with Obico's built-in relay.
+- Reduced the patches to small edits made at startup.
+- Added `scripts/upgrade.sh` and `UPGRADING.md`.
+- Rebuilt `scripts/verify.sh`, which had been corrupted.
+- `scripts/restore.sh` now uses `install.sh`; `RESTORE_README.md` was merged into `RECOVERY.md`.

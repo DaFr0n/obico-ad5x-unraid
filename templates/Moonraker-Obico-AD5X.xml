@@ -12,7 +12,7 @@
   <Support>https://github.com/TheSpaghettiDetective/moonraker-obico/issues</Support>
   <Project>https://github.com/TheSpaghettiDetective/moonraker-obico</Project>
   <ReadMe>https://github.com/TheSpaghettiDetective/moonraker-obico</ReadMe>
-  <Overview>Moonraker-Obico client with compatibility patches for FlashForge AD5X printers running ZMOD and self-hosted Obico TURN/WebRTC support.</Overview>
+  <Overview>Moonraker-Obico client with compatibility patches for FlashForge AD5X printers running ZMOD.</Overview>
   <Category>Tools:Utilities</Category>
   <WebUI/>
   <TemplateURL/>
@@ -35,16 +35,6 @@
           Display="always"
           Required="true"
           Mask="false">/mnt/cache/appdata/moonraker-obico/patch/zmod-entrypoint.sh</Config>
-
-  <Config Name="Compatibility Patches"
-          Target="/zmod-patch"
-          Default="/mnt/cache/appdata/moonraker-obico/patch"
-          Mode="ro"
-          Description="Persistent moonraker-obico TURN/WebRTC compatibility patch directory."
-          Type="Path"
-          Display="always"
-          Required="true"
-          Mask="false">/mnt/cache/appdata/moonraker-obico/patch</Config>
 
   <Config Name="Printer Config"
           Target="/opt/printer_data/config"
