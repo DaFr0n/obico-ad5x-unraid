@@ -52,8 +52,8 @@ notes for the printer's firmware version before making printer-side changes.
 
 ImageGenius packages the Obico Server application into the container used by
 this project. The ImageGenius repository is not the upstream Obico Server
-application repository. The local Obico entrypoint relies on paths inside
-that image, so image changes must be checked before updating.
+application repository. The Obico entrypoint relies on paths inside that image,
+which the automatic tests check before each release.
 
 ## Coturn
 

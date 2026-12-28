@@ -63,7 +63,7 @@ if docker exec moonraker-obico \
     /opt/moonraker-obico/moonraker_obico/webcam_stream.py 2>/dev/null; then
     pass "moonraker-obico takes the relay from the server"
 else
-    fail "moonraker-obico cannot use the server relay; update to 2.2.7 or later and recreate the container"
+    fail "moonraker-obico cannot use the server relay; remove --entrypoint from its Extra Parameters and update the image"
 fi
 
 if docker exec moonraker-obico \
@@ -91,7 +91,7 @@ else
 fi
 
 if docker exec obico test -e /app/obico/backend/lib/turn.py 2>/dev/null; then
-    fail "Obico still contains package 1.x files; recreate the container"
+    fail "Obico is still running the 1.x patch; remove --entrypoint from its Extra Parameters"
 else
     pass "No package 1.x files in the Obico container"
 fi

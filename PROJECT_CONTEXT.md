@@ -35,33 +35,63 @@ Expected Docker containers:
 
 ## Current Images
 
-The known-good installation uses:
-
-### Obico Server
-
 ```text
-ghcr.io/imagegenius/obico:latest
+ghcr.io/dafr0n/obico-ad5x:latest
+ghcr.io/dafr0n/moonraker-obico-ad5x:latest
+coturn/coturn:latest          (host networking, unmodified)
 ```
 
-The container uses the custom entrypoint:
+The first two are built by `.github/workflows/publish.yml` from
+`ghcr.io/imagegenius/obico:latest` and
+`ghcr.io/thespaghettidetective/moonraker-obico:latest`. Images are pushed only after
+`scripts/test-images.sh` passes, including an upgrade from package 1.x.
+
+## Moonraker-Obico Image
+
+The AD5X/ZMOD Moonraker configuration does not use the API-key authentication
+expected by the standard Moonraker-Obico client.
+
+`moonraker-obico/zmod-entrypoint.sh` edits the upstream files in place. It runs
+during the image build, so an incompatible upstream change fails the build:
+
+- disables automatic `self.ensure_api_key()` (required);
+- removes the websocket `X-Api-Key` header (required);
+- sets `bandwidth_throttle = 0.0005` for the webcam, which raised the AD5X from about
+  1-2 FPS to near the camera's 8-9 snapshots per second.
+
+Whole-file replacements are avoided on purpose: package 1.x used them and they broke
+when upstream changed (fixed once on 27 November 2026 by adding `relay_renewal_due`).
+
+Mounts:
 
 ```text
-/config/turn-patch/entrypoint.sh
+/mnt/cache/appdata/moonraker-obico/config -> /opt/printer_data/config [rw]
+/mnt/cache/appdata/moonraker-obico/logs   -> /opt/printer_data/logs   [rw]
 ```
 
-### Moonraker-Obico
+The container runs as user 1000, which must own both folders. It does not need
+`turnserver.conf`; that old mount was removed.
 
-```text
-ghcr.io/thespaghettidetective/moonraker-obico:latest
-```
+## Obico Server Image
 
-The container uses:
+Obico Server has built-in relay support since 2026.11.26 (`backend/lib/relay.py`),
+configured with `RELAY_HOST` and `RELAY_SECRETS`. It hardcodes ports 80 and 443.
 
-```text
-/zmod-entrypoint.sh
-```
+`obico/entrypoint.sh` changes them to `RELAY_PORT` (default 3478), keeps the printer on
+UDP as in package 1.x, and accepts the old `TURN_*` variable names. If it cannot apply
+the edit, it starts the server without a relay so that failure detection keeps working.
 
-### Coturn
+Upstream PRs #1157 and #130, which package 1.x was based on, were closed without
+merging on 5 December 2026.
+
+## CPU Limit
+
+The Unraid template limits the whole `obico` container to 4 CPUs with `--cpus=4`. The
+ImageGenius image runs the ML API, web server, Celery and cron in one container, so
+upstream's separate limit for `ml_api` cannot be used. The running container should
+report `NanoCpus=4000000000`.
+
+## Coturn
 
 ```text
 coturn/coturn:latest
@@ -197,9 +227,10 @@ Preserve existing working configuration before performing recovery work.
 README.md  UPGRADING.md  RECOVERY.md  UPSTREAM.md  PROJECT_CONTEXT.md
 THIRD_PARTY_NOTICES.md  VERSION  .gitignore  LICENSES/
 config-examples/   moonraker-obico.cfg.example, turnserver.conf.example
-moonraker-obico/   zmod-entrypoint.sh
-obico/             entrypoint.sh
-scripts/           generate-turn-secret.sh, install.sh, restore.sh, upgrade.sh, verify.sh
+moonraker-obico/   Dockerfile, zmod-entrypoint.sh
+obico/             Dockerfile, entrypoint.sh
+.github/workflows/ publish.yml
+scripts/           generate-turn-secret.sh, install.sh, restore.sh, test-images.sh, verify.sh
 templates/         Moonraker-Obico-AD5X.xml, Obico-AD5X.xml, Obico-TURN.xml
 ```
 
@@ -233,7 +264,7 @@ The package should not contain installation-specific credentials or private runt
 
 ## Licensing / Attribution
 
-The package contains modified/copied source files derived from upstream open-source projects.
+The images contain modified upstream open-source projects. The repository itself no longer contains copied upstream files.
 
 The upstream project licences and attribution notices must be retained where applicable.
 
@@ -249,9 +280,9 @@ See `UPSTREAM.md` for the upstream project and PR references.
 
 ## Current Status
 
-2.0.0 was tested against upstream source code and a local Coturn server. It has not
-yet been confirmed on the live Unraid installation. The startup wrappers are needed by
-the running containers; the rest of the package is for recovery and reference.
+2.0.0 is tested automatically with Redis and Coturn in GitHub Actions. It has not
+yet been confirmed on the live Unraid installation. The images contain everything
+the containers need; the rest of the package is for installation, recovery and reference.
 
 ## Change History
 
@@ -281,7 +312,8 @@ The package was intentionally reduced from an earlier development snapshot by re
 Date: 2026-12-28
 
 - Replaced the PR #1157 and PR #130 files and the bundled frontend with Obico's built-in relay.
-- Reduced the patches to small edits made at startup.
-- Added `scripts/upgrade.sh` and `UPGRADING.md`.
+- Reduced the patches to small edits, published as tested container images.
+- Added `UPGRADING.md` and `scripts/test-images.sh`.
+- `install.sh` now gives user 1000 its Moonraker-Obico config and log folders.
 - Rebuilt `scripts/verify.sh`, which had been corrupted.
 - `scripts/restore.sh` now uses `install.sh`; `RESTORE_README.md` was merged into `RECOVERY.md`.

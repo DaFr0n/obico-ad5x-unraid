@@ -4,8 +4,9 @@
 
 This repository is not an official release of any project named here.
 
-Since version 2.0.0 it contains no copied upstream source files. The startup
-wrappers edit short fragments of these AGPL-3.0 projects inside their containers:
+Since version 2.0.0 it contains no copied upstream source files. The published images
+are built from these AGPL-3.0 projects, with short fragments of these files edited by
+the scripts in this repository:
 
 - [Obico Server](https://github.com/TheSpaghettiDetective/obico-server):
   `backend/lib/relay.py`
@@ -17,5 +18,6 @@ Obico Server PR #1157 (commit `23792950dfe52326c0d129811dfc14c736a9e4c0`) and
 Moonraker-Obico PR #130 (commit `a497ffdd51388e382cab48f10fda83a0a1bc4959`), both
 by [ddm-j](https://github.com/ddm-j) and licensed under AGPL-3.0.
 
-A copy of the AGPL-3.0 licence text is in `LICENSES/AGPL-3.0.txt`. ZMOD, Coturn, the
-ImageGenius image and Unraid are not included in this repository.
+A copy of the AGPL-3.0 licence text is in `LICENSES/AGPL-3.0.txt`. The images'
+labels record the exact upstream image each was built from. ZMOD, Coturn and Unraid are
+not included.

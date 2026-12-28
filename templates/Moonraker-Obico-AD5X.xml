@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>Moonraker-Obico-AD5X</Name>
-  <Repository>ghcr.io/thespaghettidetective/moonraker-obico:latest</Repository>
-  <Registry>https://github.com/TheSpaghettiDetective/moonraker-obico/pkgs/container/moonraker-obico</Registry>
+  <Repository>ghcr.io/dafr0n/moonraker-obico-ad5x:latest</Repository>
+  <Registry>https://github.com/DaFr0n/obico-ad5x-unraid/pkgs/container/moonraker-obico-ad5x</Registry>
   <Network>bridge</Network>
   <ExtraNetworks/>
   <MyIP/>
@@ -17,7 +17,7 @@
   <WebUI/>
   <TemplateURL/>
   <Icon>https://github.com/TheSpaghettiDetective.png</Icon>
-  <ExtraParams>--restart unless-stopped --entrypoint /zmod-entrypoint.sh</ExtraParams>
+  <ExtraParams>--restart unless-stopped</ExtraParams>
   <PostArgs/>
   <CPUset/>
   <Memory/>
@@ -25,16 +25,6 @@
   <DonateText/>
   <DonateLink/>
   <Requires>Requires a self-hosted Obico server and an AD5X running ZMOD.</Requires>
-
-  <Config Name="ZMOD Startup Patch"
-          Target="/zmod-entrypoint.sh"
-          Default="/mnt/cache/appdata/moonraker-obico/patch/zmod-entrypoint.sh"
-          Mode="ro"
-          Description="Persistent startup wrapper that applies the AD5X/ZMOD Moonraker compatibility patch."
-          Type="Path"
-          Display="always"
-          Required="true"
-          Mask="false">/mnt/cache/appdata/moonraker-obico/patch/zmod-entrypoint.sh</Config>
 
   <Config Name="Printer Config"
           Target="/opt/printer_data/config"

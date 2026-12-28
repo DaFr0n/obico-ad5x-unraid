@@ -1,9 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-
 APPDATA="${APPDATA:-/mnt/cache/appdata}"
 OBICO_DIR="$APPDATA/obico"
 MOON_DIR="$APPDATA/moonraker-obico"
@@ -12,7 +9,7 @@ TURN_DIR="$APPDATA/obico-turn"
 echo "Obico AD5X/ZMOD Community Installer"
 echo "==================================="
 echo
-echo "This installs compatibility files and generates configuration."
+echo "This creates the configuration files for a new installation."
 echo "It does NOT create, delete, stop or modify Docker containers."
 echo
 
@@ -21,20 +18,9 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-for CMD in openssl cp mkdir chmod grep; do
+for CMD in openssl mkdir chmod chown; do
     if ! command -v "$CMD" >/dev/null 2>&1; then
         echo "ERROR: Required command not found: $CMD"
-        exit 1
-    fi
-done
-
-for FILE in \
-    "$REPO_DIR/moonraker-obico/zmod-entrypoint.sh" \
-    "$REPO_DIR/obico/entrypoint.sh"; do
-
-    if [ ! -f "$FILE" ]; then
-        echo "ERROR: Required package file missing:"
-        echo "       $FILE"
         exit 1
     fi
 done
@@ -51,13 +37,10 @@ for FILE in \
         echo "       $FILE"
         echo
         echo "Installer stopped to avoid overwriting a working installation."
-        echo "To update an existing installation, run scripts/upgrade.sh instead."
+        echo "To update an existing installation, follow UPGRADING.md instead."
         exit 1
     fi
 done
-
-echo "Package files: OK"
-echo
 
 read -rp "Unraid LAN IPv4 address: " UNRAID_IP
 read -rp "Public IPv4 address: " PUBLIC_IP
@@ -119,17 +102,10 @@ echo
 echo "Creating directories..."
 
 mkdir -p \
-    "$OBICO_DIR/turn-patch" \
-    "$MOON_DIR/patch" \
+    "$OBICO_DIR" \
     "$MOON_DIR/config" \
     "$MOON_DIR/logs" \
     "$TURN_DIR"
-
-echo "Installing startup wrappers..."
-
-cp -f "$REPO_DIR/moonraker-obico/zmod-entrypoint.sh" "$MOON_DIR/patch/zmod-entrypoint.sh"
-cp -f "$REPO_DIR/obico/entrypoint.sh" "$OBICO_DIR/turn-patch/entrypoint.sh"
-chmod 755 "$MOON_DIR/patch/zmod-entrypoint.sh" "$OBICO_DIR/turn-patch/entrypoint.sh"
 
 echo "Generating TURN secret..."
 
@@ -187,6 +163,9 @@ EOF_MOON
 
 chmod 600 "$MOON_DIR/config/moonraker-obico.cfg"
 
+# Moonraker-Obico runs as user 1000 and must read its config and write its logs.
+chown -R 1000:1000 "$MOON_DIR/config" "$MOON_DIR/logs"
+
 # Store the secret separately so the user can enter it into the
 # Obico Unraid template without printing it to terminal.
 SECRET_FILE="$TURN_DIR/turn-secret.txt"
@@ -198,9 +177,6 @@ unset TURN_SECRET
 echo
 echo "==================================="
 echo "Installation files created."
-echo
-echo "Obico wrapper:"
-echo "  $OBICO_DIR/turn-patch"
 echo
 echo "moonraker-obico:"
 echo "  $MOON_DIR"

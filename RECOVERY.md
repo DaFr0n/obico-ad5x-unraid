@@ -1,7 +1,7 @@
 # Obico AD5X/ZMOD Recovery
 
-`scripts/restore.sh` recreates the startup wrappers and the Moonraker-Obico and
-Coturn configuration files. It does **not** create, delete, stop or modify Docker
+`scripts/restore.sh` recreates the Moonraker-Obico and Coturn configuration
+files. It does **not** create, delete, stop or modify Docker
 containers, and it refuses to overwrite existing configuration.
 
 This package does not contain the Obico database, printer authentication tokens,
@@ -39,8 +39,8 @@ restart `obico-turn`.
 
 ## If the containers or appdata still exist
 
-Do not rebuild over them. Back up the three folders above first, and use
-`scripts/upgrade.sh` if you only need to update the startup wrappers.
+Do not rebuild over them. Back up the three folders above first. If the containers are
+missing but appdata is intact, reinstall the templates with your existing settings.
 
 Backups contain private data, including the TURN secret, printer token and database.
 Never upload them to a public repository.

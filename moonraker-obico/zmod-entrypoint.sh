@@ -54,5 +54,7 @@ fi
 
 echo "ZMOD PATCH: Compatibility patch applied successfully."
 
+[ "${1:-}" = "--patch-only" ] && exit 0
+
 exec "$ROOT/scripts/docker-entrypoint.sh" \
     -c /opt/printer_data/config/moonraker-obico.cfg

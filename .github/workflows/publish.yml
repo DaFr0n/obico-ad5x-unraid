@@ -1,0 +1,81 @@
+name: Build, test and publish images
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  schedule:
+    - cron: "23 4 * * 1"   # weekly, to pick up upstream releases
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+
+env:
+  OBICO_IMAGE: ghcr.io/dafr0n/obico-ad5x
+  MOON_IMAGE: ghcr.io/dafr0n/moonraker-obico-ad5x
+  # The image package 1.x ran on, for the upgrade test.
+  OLD_OBICO: ghcr.io/imagegenius/obico:6f938964c63892df2b6d5b68d99ea783fc1a7c78
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the upgrade test needs the 1.x files
+
+      - name: Build
+        run: |
+          build() {  # name, dockerfile, upstream image
+            digest="$(docker buildx imagetools inspect "$3" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+            echo "- \`$1\` is built from \`$3@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+            docker build --platform linux/amd64 -f "$2" --build-arg BASE="$3@$digest" -t "$1:test" \
+              --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+              --label org.opencontainers.image.revision="$GITHUB_SHA" \
+              --label org.opencontainers.image.licenses=AGPL-3.0 \
+              --label org.opencontainers.image.base.name="$3" \
+              --label org.opencontainers.image.base.digest="$digest" .
+          }
+          build "$OBICO_IMAGE" obico/Dockerfile ghcr.io/imagegenius/obico:latest
+          build "$MOON_IMAGE" moonraker-obico/Dockerfile ghcr.io/thespaghettidetective/moonraker-obico:latest
+
+      - name: Test a new installation
+        run: scripts/test-images.sh "$OBICO_IMAGE:test" "$MOON_IMAGE:test"
+
+      - name: Test an upgrade from package 1.x
+        if: github.event_name != 'schedule'
+        run: scripts/test-images.sh "$OBICO_IMAGE:test" "$MOON_IMAGE:test" "$OLD_OBICO"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          version="$(sed -n 's/^Package version: //p' VERSION)"
+          case "$GITHUB_REF" in
+            refs/heads/main) tags="latest $version-$(date +%Y%m%d)" ;;
+            refs/tags/*)     tags="$GITHUB_REF_NAME" ;;
+            *)               tags="$(echo "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9_.\n-' '-')" ;;
+          esac
+          for image in "$OBICO_IMAGE" "$MOON_IMAGE"; do
+            for tag in $tags; do
+              docker tag "$image:test" "$image:$tag"
+              docker push "$image:$tag"
+              echo "- published \`$image:$tag\`" >> "$GITHUB_STEP_SUMMARY"
+            done
+          done
+          docker logout ghcr.io
+          for name in "${OBICO_IMAGE#ghcr.io/}" "${MOON_IMAGE#ghcr.io/}"; do
+            if curl -fsS "https://ghcr.io/token?scope=repository:$name:pull" >/dev/null 2>&1 &&
+               docker manifest inspect "ghcr.io/$name:${tags%% *}" >/dev/null 2>&1; then
+              echo "PUBLIC: $name"
+            else
+              echo "::warning::$name is private. Make it public in its package settings so that Unraid can pull it."
+            fi
+          done

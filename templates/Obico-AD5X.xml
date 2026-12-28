@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>Obico-AD5X</Name>
-  <Repository>ghcr.io/imagegenius/obico:latest</Repository>
-  <Registry>https://github.com/orgs/imagegenius/packages/container/package/obico</Registry>
+  <Repository>ghcr.io/dafr0n/obico-ad5x:latest</Repository>
+  <Registry>https://github.com/DaFr0n/obico-ad5x-unraid/pkgs/container/obico-ad5x</Registry>
   <Network>bridge</Network>
   <ExtraNetworks/>
   <MyIP/>
@@ -17,14 +17,14 @@
   <WebUI>http://[IP]:[PORT:3334]</WebUI>
   <TemplateURL/>
   <Icon>https://raw.githubusercontent.com/imagegenius/templates/main/unraid/img/obico.png</Icon>
-  <ExtraParams>--entrypoint /config/turn-patch/entrypoint.sh --cpus=4</ExtraParams>
+  <ExtraParams>--cpus=4</ExtraParams>
   <PostArgs/>
   <CPUset/>
   <Memory/>
   <DateInstalled/>
   <DonateText/>
   <DonateLink/>
-  <Requires>Requires Redis and the startup wrapper supplied by this community package.</Requires>
+  <Requires>Requires Redis. Remote video requires Coturn.</Requires>
 
   <Config Name="WebUI"
           Target="3334"

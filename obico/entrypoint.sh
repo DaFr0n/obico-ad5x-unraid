@@ -29,11 +29,6 @@ disable_relay() {
     RELAY_HOST=""
 }
 
-if [ -f "$BASE/lib/turn.py" ]; then
-    log "WARNING: files from package 1.x are still in this container."
-    log "WARNING: recreate the container (Unraid: Force Update), a restart is not enough."
-fi
-
 if [ -z "$RELAY_HOST" ]; then
     log "RELAY_HOST is not set; no video relay will be offered."
 elif [ -z "$RELAY_SECRETS" ]; then
@@ -47,9 +42,10 @@ elif [ "$(grep -c "$MARK" "$RELAY_FILE")" -eq 2 ]; then
 elif grep -Fq "return [f'turns:{host}:443?transport=tcp', f'turn:{host}:80?transport=udp']" "$RELAY_FILE" &&
      grep -Fq "return [f'turn:{host}:80?transport=tcp']" "$RELAY_FILE"; then
     # Viewers: plain UDP then TCP, because this Coturn setup has no TLS listener.
+    # Printer: UDP, as in package 1.x.
     sed -i \
         -e "s|return \[f'turns:{host}:443?transport=tcp', f'turn:{host}:80?transport=udp'\]|return [f'turn:{host}:$RELAY_PORT?transport=udp', f'turn:{host}:$RELAY_PORT?transport=tcp']  # $MARK|" \
-        -e "s|return \[f'turn:{host}:80?transport=tcp'\]|return [f'turn:{host}:$RELAY_PORT?transport=tcp']  # $MARK|" \
+        -e "s|return \[f'turn:{host}:80?transport=tcp'\]|return [f'turn:{host}:$RELAY_PORT?transport=udp']  # $MARK|" \
         "$RELAY_FILE"
     log "Relay set to port $RELAY_PORT."
 else

@@ -9,7 +9,7 @@ This project provides:
 - AD5X/ZMOD compatibility for [Moonraker-Obico](https://github.com/TheSpaghettiDetective/moonraker-obico)
 - Setup of [Obico Server](https://github.com/TheSpaghettiDetective/obico-server)'s built-in video relay with a local TURN server
 - [Coturn](https://github.com/coturn/coturn) configuration examples
-- Small startup edits that keep upstream updates working
+- Ready-made container images, rebuilt and tested weekly against upstream
 - Improved MJPEG WebRTC performance for the AD5X camera
 - Configuration examples and verification tools
 
@@ -39,8 +39,7 @@ WebSocket header without modifying the printer.
 Since release 2026.11.26, Obico Server can give the web page, the mobile app and
 the printer the address of your own TURN relay. Moonraker-Obico uses it from
 version 2.2.7. Upstream hardcodes ports 80 and 443 for the relay. Unraid's web
-interface normally uses port 80, so the Obico startup wrapper changes the relay
-port to 3478.
+interface normally uses port 80, so the Obico image changes the relay port to 3478.
 
 A local [Coturn](https://github.com/coturn/coturn) container provides the relay.
 
@@ -69,6 +68,22 @@ A local [Coturn](https://github.com/coturn/coturn) container provides the relay.
     Browser / Obico Client
 
 No modifications to Klipper, Moonraker or ZMOD on the printer are required.
+
+## Images
+
+| Image | Built from |
+|---|---|
+| `ghcr.io/dafr0n/obico-ad5x` | `ghcr.io/imagegenius/obico:latest` |
+| `ghcr.io/dafr0n/moonraker-obico-ad5x` | `ghcr.io/thespaghettidetective/moonraker-obico:latest` |
+| `coturn/coturn` | Used unmodified |
+
+- `latest` is built from `main`, and again every Monday to pick up upstream releases.
+- Every `latest` build also gets a dated tag, such as `2.0.0-20261228`. Use one to
+  stay on, or return to, a known version.
+- Other branches publish a tag with the branch name, for testing.
+
+Nothing is published unless `scripts/test-images.sh` passes. It starts the images with
+Redis and Coturn, sends traffic through the relay, and upgrades a package 1.x database.
 
 ## Containers and original projects
 
@@ -189,7 +204,7 @@ per second.
 The standard MJPEG WebRTC implementation introduced additional per-packet
 delay which resulted in approximately 1-2 FPS on this setup.
 
-The startup wrapper changes:
+The image changes:
 
     bandwidth_throttle = 0.004
 
@@ -202,13 +217,8 @@ remaining below the camera/snapshot endpoint's practical limit.
 
 ## Updating containers
 
-The wrappers edit the upstream files each time the containers start:
-
-- If the Moonraker authentication code has changed, `moonraker-obico` stops with
-  an error, because it cannot connect to the printer without that edit.
-- If the relay code has changed, `obico` starts without a relay and logs a
-  warning. Failure detection keeps working; remote video may not.
-- If the webcam throttle has changed, `moonraker-obico` logs a warning.
+Update the containers in Unraid as usual. If upstream changes the code that these
+images depend on, the build fails and `latest` stays on the last working version.
 
 Back up appdata before updating, and run `scripts/verify.sh` afterwards.
 

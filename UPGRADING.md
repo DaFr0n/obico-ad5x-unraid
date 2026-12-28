@@ -1,10 +1,8 @@
 # Upgrading from 1.x to 2.0.0
 
-Version 1.x replaced whole upstream files. Those files do not match Obico Server
-2026.11.26 or later. Version 2 uses Obico's built-in video relay support and only
-makes small edits when the containers start.
-
-Do not update the `obico` container image while the 1.x files are in place.
+Version 1.x copied whole upstream files into the containers at startup. Those files do
+not match Obico Server 2026.11.26 or later, so do not update the old `obico` container.
+Version 2 uses ready-made images instead.
 
 ## Before you start
 
@@ -18,29 +16,35 @@ Do not update the `obico` container image while the 1.x files are in place.
   done
   ```
 
+- Stop `moonraker-obico`, `obico` and, if you use it, `obico-ml-intel`. Then back up
+  these folders. The new server changes its database, so going back needs this backup:
+
+  ```text
+  /mnt/cache/appdata/obico
+  /mnt/cache/appdata/moonraker-obico
+  /mnt/cache/appdata/obico-turn
+  ```
+
 ## Steps
 
-1. Stop `moonraker-obico`, `obico` and, if you use it, `obico-ml-intel`.
-2. Back up these folders. The new server changes its database, so going back
-   needs this backup:
+In Unraid, edit each container (with Advanced View on for Extra Parameters):
 
-   ```text
-   /mnt/cache/appdata/obico
-   /mnt/cache/appdata/moonraker-obico
-   /mnt/cache/appdata/obico-turn
-   ```
+1. `obico`
+   - Repository: `ghcr.io/dafr0n/obico-ad5x:latest`
+   - Extra Parameters: remove `--entrypoint /config/turn-patch/entrypoint.sh` and keep
+     `--cpus=4`
+   - If a reverse proxy or Cloudflare Tunnel is in front of Obico, add the variable
+     `NUM_TRUSTED_PROXIES` (`1` for one proxy)
+2. `moonraker-obico`
+   - Repository: `ghcr.io/dafr0n/moonraker-obico-ad5x:latest`
+   - Extra Parameters: remove `--entrypoint /zmod-entrypoint.sh`
+3. Update `obico-turn`. Its settings stay the same.
+4. If you use `obico-ml-intel`, recreate it. It shares the network of the `obico`
+   container and loses it when `obico` is recreated.
+5. Run `bash scripts/verify.sh`.
+6. Open the webcam from outside your home network, for example on mobile data.
 
-3. From this package directory, run `bash scripts/upgrade.sh`. It backs up the
-   old patch files and installs the new wrappers.
-4. If a reverse proxy or Cloudflare Tunnel is in front of Obico, add the variable
-   `NUM_TRUSTED_PROXIES` to the `obico` container (`1` for one proxy).
-5. Update `obico` with **Force Update** in Unraid, then `moonraker-obico` and
-   `obico-turn`. A restart alone is not enough, because the old files stay inside
-   the existing containers.
-6. If you use `obico-ml-intel`, recreate it now. It shares the network of the
-   `obico` container and loses it when `obico` is recreated.
-7. Run `bash scripts/verify.sh`.
-8. Open the webcam from outside your home network, for example on mobile data.
+Removing the two `--entrypoint` settings matters: with them, the old patch still runs.
 
 ## What to expect
 
@@ -50,9 +54,11 @@ Do not update the `obico` container image while the 1.x files are in place.
 - Router port forwarding and `turnserver.conf` stay the same.
 - If you never set `DJANGO_SECRET_KEY`, everyone signs in again once.
 - `/config/.django_secret_key` may now exist. Keep it in your backups.
+- The folders `obico/turn-patch` and `moonraker-obico/patch`, and their mounts, are no
+  longer used. Keep them until you are happy with the new version.
 
 ## Going back
 
-Stop the containers, restore the three appdata folders from your backup, and set
-each container's repository to the digest you recorded, for example
-`ghcr.io/imagegenius/obico@sha256:...`.
+Stop the containers, restore the three appdata folders from your backup, set each
+Repository to the digest you recorded (for example
+`ghcr.io/imagegenius/obico@sha256:...`), and add the `--entrypoint` settings again.
