@@ -1,0 +1,2 @@
+image: ghcr.io/imagegenius/obico:latest
+digest: sha256:40f07756bed0ab4ddd5744ac36f7dd083fde08493b43431a67a0db53f2a22229
