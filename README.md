@@ -31,7 +31,7 @@ connections but has API-key authentication disabled.
 Moonraker-Obico normally obtains a Moonraker API key and subsequently sends it
 with its requests. On this configuration Moonraker rejects the supplied key.
 
-The included startup wrapper disables API-key acquisition and the X-Api-Key
+The included image disables API-key acquisition and the X-Api-Key
 WebSocket header without modifying the printer.
 
 ### 2. Video relay port

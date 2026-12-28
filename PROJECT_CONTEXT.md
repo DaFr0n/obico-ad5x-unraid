@@ -280,8 +280,9 @@ See `UPSTREAM.md` for the upstream project and PR references.
 
 ## Current Status
 
-2.0.0 is tested automatically with Redis and Coturn in GitHub Actions. It has not
-yet been confirmed on the live Unraid installation. The images contain everything
+Known-good. 2.0.0 is tested automatically with Redis and Coturn in GitHub Actions, and
+was confirmed on the live Unraid installation on 28 December 2026: printer connection,
+Intel ML detection, and the webcam both at home and over mobile data. The images contain everything
 the containers need; the rest of the package is for installation, recovery and reference.
 
 ## Change History

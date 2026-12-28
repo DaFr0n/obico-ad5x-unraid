@@ -66,7 +66,8 @@ jobs:
           for image in "$OBICO_IMAGE" "$MOON_IMAGE"; do
             for tag in $tags; do
               docker tag "$image:test" "$image:$tag"
-              docker push "$image:$tag"
+              # GitHub's registry sometimes refuses the first push of a new image.
+              docker push "$image:$tag" || { sleep 20; docker push "$image:$tag"; }
               echo "- published \`$image:$tag\`" >> "$GITHUB_STEP_SUMMARY"
             done
           done
