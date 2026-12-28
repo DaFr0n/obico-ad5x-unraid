@@ -8,7 +8,7 @@ This project provides:
 
 - AD5X/ZMOD compatibility for [Moonraker-Obico](https://github.com/TheSpaghettiDetective/moonraker-obico)
 - Setup of [Obico Server](https://github.com/TheSpaghettiDetective/obico-server)'s built-in video relay with a local TURN server
-- Ready-made container images, rebuilt and tested weekly against upstream
+- Ready-made container images, checked weekly against upstream and tested before release
 - Installation and verification scripts for the whole setup
 
 This is an unofficial community project and is not affiliated with Obico,
@@ -76,7 +76,8 @@ No modifications to Klipper, Moonraker or ZMOD on the printer are required.
 | `obico-turn` | `ghcr.io/dafr0n/obico-turn` | [obico-turn](https://github.com/DaFr0n/obico-turn) |
 | `obico-ml-intel` (optional) | `ghcr.io/dafr0n/obico-ml-intel` | [obico-ml-intel](https://github.com/DaFr0n/obico-ml-intel) |
 
-- `latest` is built from `main`, and again every Monday to pick up upstream releases.
+- `latest` is built from `main`. Every Monday it is rebuilt if there is a new upstream
+  image, which [`upstream.txt`](upstream.txt) records.
 - Every `latest` build also gets a dated tag, such as `2.0.0-20261228`. Use one to
   stay on, or return to, a known version.
 - Other branches publish a tag with the branch name, for testing.

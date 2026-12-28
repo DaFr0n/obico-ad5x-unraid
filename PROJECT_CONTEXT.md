@@ -48,6 +48,10 @@ Each image has its own repository, which builds, tests and publishes it:
 - `obico-turn`: https://github.com/DaFr0n/obico-turn
 - `obico-ml-intel` (optional): https://github.com/DaFr0n/obico-ml-intel
 
+Every repository checks upstream each Monday, rebuilds only if it changed, and records
+what it built from in `upstream.txt`. GitHub switches off scheduled builds after 60 days
+without a commit; these records normally prevent that.
+
 `scripts/test-images.sh` tests this repository's image together with the published
 Moonraker-Obico and TURN images, including an upgrade from package 1.x.
 

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 concurrency:
@@ -17,6 +17,7 @@ concurrency:
 
 env:
   OBICO_IMAGE: ghcr.io/dafr0n/obico-ad5x
+  UPSTREAM: ghcr.io/imagegenius/obico:latest
   # The image package 1.x ran on, for the upgrade test.
   OLD_OBICO: ghcr.io/imagegenius/obico:6f938964c63892df2b6d5b68d99ea783fc1a7c78
 
@@ -29,28 +30,45 @@ jobs:
         with:
           fetch-depth: 0   # the upgrade test needs the 1.x files
 
-      - name: Build
+      # Weekly runs stop here when upstream has not changed.
+      - name: Check upstream
+        id: upstream
         run: |
-          build() {  # name, dockerfile, upstream image
-            digest="$(docker buildx imagetools inspect "$3" --format '{{json .Manifest.Digest}}' | tr -d '"')"
-            echo "- \`$1\` is built from \`$3@$digest\`" >> "$GITHUB_STEP_SUMMARY"
-            docker build --platform linux/amd64 -f "$2" --build-arg BASE="$3@$digest" -t "$1:test" \
-              --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
-              --label org.opencontainers.image.revision="$GITHUB_SHA" \
-              --label org.opencontainers.image.licenses=AGPL-3.0 \
-              --label org.opencontainers.image.base.name="$3" \
-              --label org.opencontainers.image.base.digest="$digest" .
-          }
-          build "$OBICO_IMAGE" obico/Dockerfile ghcr.io/imagegenius/obico:latest
+          digest="$(docker buildx imagetools inspect "$UPSTREAM" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          [ -n "$digest" ]
+          printf 'image: %s\ndigest: %s\n' "$UPSTREAM" "$digest" > "$RUNNER_TEMP/upstream.txt"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "version=$(echo "$digest" | cut -c1-19)" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && cmp -s "$RUNNER_TEMP/upstream.txt" upstream.txt; then
+            echo "Upstream has not changed. Nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        if: steps.upstream.outputs.changed == 'true'
+        env:
+          digest: ${{ steps.upstream.outputs.digest }}
+        run: |
+          echo "- built from \`$UPSTREAM@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          docker build --platform linux/amd64 -f obico/Dockerfile --build-arg BASE="$UPSTREAM@$digest" -t "$OBICO_IMAGE:test" \
+            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.licenses=AGPL-3.0 \
+            --label org.opencontainers.image.base.name="$UPSTREAM" \
+            --label org.opencontainers.image.base.digest="$digest" .
 
       - name: Test a new installation
+        if: steps.upstream.outputs.changed == 'true'
         run: scripts/test-images.sh "$OBICO_IMAGE:test"
 
       - name: Test an upgrade from package 1.x
-        if: github.event_name != 'schedule'
+        if: steps.upstream.outputs.changed == 'true'
         run: scripts/test-images.sh "$OBICO_IMAGE:test" "$OLD_OBICO"
 
       - name: Publish
+        if: steps.upstream.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -78,3 +96,20 @@ jobs:
               echo "::warning::$name is private. Make it public in its package settings so that Unraid can pull it."
             fi
           done
+
+      # A real change to the repository, made only when upstream has released something.
+      # It also shows GitHub that the repository is in use: scheduled builds are switched
+      # off after 60 days without a commit.
+      - name: Record the upstream version
+        if: steps.upstream.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          mv "$RUNNER_TEMP/upstream.txt" upstream.txt
+          git add upstream.txt
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q --author="DaFr0n <62901463+DaFr0n@users.noreply.github.com>" \
+            -m "Record upstream ${{ steps.upstream.outputs.version }}" \
+            -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
