@@ -9,13 +9,13 @@ set -euo pipefail
 
 OBICO="$1"; MOON="$2"; OLD="${3:-}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-NET=ad5x-test; SECRET="$(openssl rand -hex 32)"; TOKEN=ad5xtesttoken
+NET=ad5x-test; TOKEN=ad5xtesttoken; TURN_IP=172.30.55.10
 WORK="$(mktemp -d)"
 NAMES=(t-obico t-redis t-turn t-moon)
 
 cleanup() {
     local code=$?
-    [ "$code" -eq 0 ] || { echo "--- obico log"; docker logs --tail 150 t-obico 2>&1 || true; }
+    [ "$code" -eq 0 ] || { echo "--- obico log"; docker logs --tail 80 t-obico 2>&1 || true; echo "--- coturn log"; docker logs --tail 60 t-turn 2>&1 || true; }
     docker rm -f "${NAMES[@]}" >/dev/null 2>&1 || true
     docker network rm "$NET" >/dev/null 2>&1 || true
 }
@@ -39,11 +39,19 @@ u = User.objects.filter(is_superuser=True).first() or User.objects.create_superu
 Printer.objects.create(user=u, name='AD5X test', auth_token='$TOKEN')"
 }
 
-docker network create "$NET" >/dev/null
+docker network create --subnet 172.30.55.0/24 "$NET" >/dev/null
 docker run -d --name t-redis --network "$NET" redis:7-alpine >/dev/null
-docker run -d --name t-turn --network "$NET" coturn/coturn:latest \
-    -n --listening-port=3478 --use-auth-secret --static-auth-secret="$SECRET" \
-    --realm=obico.local --no-tls --no-dtls --min-port=49160 --max-port=49200 --log-file=stdout >/dev/null
+# The files a new installation gets, with real file ownership.
+printf '%s\n203.0.113.9\n192.168.1.50\n\ny\n' "$TURN_IP" |
+    sudo APPDATA="$WORK/appdata" bash "$REPO_DIR/scripts/install.sh" >/dev/null
+SECRET="$(sudo cat "$WORK/appdata/obico-turn/turn-secret.txt")"
+sudo chmod 644 "$WORK/appdata/obico-turn/turnserver.conf"   # Unraid runs it the same way, but as a different user here
+docker run -d --name t-turn --network "$NET" --ip "$TURN_IP" \
+    -v "$WORK/appdata/obico-turn/turnserver.conf:/etc/coturn/turnserver.conf:ro" \
+    coturn/coturn:latest -c /etc/coturn/turnserver.conf >/dev/null
+sleep 3
+[ "$(docker inspect -f '{{.State.Running}}' t-turn)" = true ] || die "Coturn does not start with the installed config"
+ok "Coturn starts with turnserver.conf from install.sh"
 
 mkdir -p "$WORK/config"
 
@@ -87,9 +95,8 @@ ok "server gives the printer the relay on port 3478"
 ok "viewer and printer relay addresses patched"
 
 docker exec -d t-turn turnutils_peer -p 3480
-PEER="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' t-turn)"
 docker exec t-turn turnutils_uclient -u "$(jq -r .username <<<"$RELAY")" -w "$(jq -r .credential <<<"$RELAY")" \
-    -e "$PEER" -r 3480 -n 5 -m 1 -p 3478 t-turn >"$WORK/turn.log" 2>&1 || { cat "$WORK/turn.log"; die "Coturn refused the credential"; }
+    -e "$TURN_IP" -r 3480 -n 5 -m 1 -p 3478 t-turn >"$WORK/turn.log" 2>&1 || { cat "$WORK/turn.log"; die "Coturn refused the credential"; }
 grep -q 'tot_recv_msgs=[1-9]' "$WORK/turn.log" || { cat "$WORK/turn.log"; die "no traffic through the relay"; }
 ok "Coturn accepts the server's credential and relays traffic"
 
@@ -113,9 +120,6 @@ assert "turn_port = 3478" in lines and "turn_type = \"udp\"" in lines, lines
 '
 ok "Moonraker-Obico edits active and relay accepted"
 
-# The files a new installation gets, with real file ownership.
-printf '192.168.1.2\n203.0.113.9\n192.168.1.50\n\ny\n' |
-    sudo APPDATA="$WORK/appdata" bash "$REPO_DIR/scripts/install.sh" >/dev/null
 docker run -d --name t-moon -v "$WORK/appdata/moonraker-obico/config:/opt/printer_data/config" \
     -v "$WORK/appdata/moonraker-obico/logs:/opt/printer_data/logs" "$MOON" >/dev/null
 sleep 15
