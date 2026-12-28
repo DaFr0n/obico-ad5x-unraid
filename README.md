@@ -1,5 +1,9 @@
 # Obico Self-Hosted for FlashForge AD5X + ZMOD on Unraid
 
+<p align="center">
+  <img src="assets/icon.svg" alt="Obico AD5X icon: a 3D printer" width="140">
+</p>
+
 Community compatibility package for running a self-hosted Obico installation
 with a FlashForge AD5X running [ZMOD](https://github.com/ghzserg/zmod), using
 Unraid Docker containers.
